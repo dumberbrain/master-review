@@ -40,6 +40,7 @@ helper does everything deterministic (parsing, line anchoring, validation, rende
 | `npm run sync` | regenerate `.agents/skills/`, `.junie/skills/` and the shared copies |
 | `npm run sync:check` | report drift without writing |
 | `npm run bench -- <file.diff>` | how much text a review-diff run makes the agent read, vs. full rule files + raw JSON |
+| `npm run export -- --out <folder> --repo-url <public clone url>` | write the shareable copy without resource names (see `scripts/export-public.mjs`) |
 | `node scripts/install-skills.mjs --target <repo> [--agents claude,agents,junie]` | install the skills into another repository |
 
 ## Code rules

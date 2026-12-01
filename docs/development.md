@@ -109,6 +109,9 @@ There is no package. Teams install with `scripts/install-skills.mjs` (see
 [agents.md](agents.md#installing)) and re-run it to update. Mention rule changes in the commit
 message, because they change review results.
 
+## Public copy (`scripts/export-public.mjs`)
+`npm run export -- --out <folder> --repo-url <public clone url> [--force]` writes a shareable copy outside this repository: the clone url (and folder) in the docs become the public one, packs get topic names (`owasp` → `security`, … see `PACKS` in `scripts/export-public.mjs`), pack titles/urls, `sources` lines and source names in rule headings and docs are removed, and the copy gets its own empty git history. It fails when anything still names a resource (fix `DOC_EDITS` in scripts/export-public.mjs) or when `npm test` fails in the copy. Lines mentioning export-public are dropped from the copy.
+
 ## Commit conventions
 
 [Conventional Commits](https://www.conventionalcommits.org/): `feat(review-repo): …`,

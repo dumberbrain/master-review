@@ -9,6 +9,7 @@
     "test": "node --test \"test/**/*.test.mjs\"",
     "sync": "node scripts/sync-skills.mjs",
     "sync:check": "node scripts/sync-skills.mjs --check",
-    "bench": "node scripts/bench.mjs"
+    "bench": "node scripts/bench.mjs",
+    "export": "node scripts/export-public.mjs"
   }
 }
