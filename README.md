@@ -35,6 +35,15 @@ CLI and Cursor (`.agents/skills/`). Other options:
 
 See [docs/agents.md](docs/agents.md#installing).
 
+**Or, in Claude Code, install it as a plugin** (nothing is copied into your repository):
+
+```text
+/plugin marketplace add https://github.com/dumberbrain/master-review.git
+/plugin install master-review@master-review
+```
+
+See [docs/agents.md](docs/agents.md#claude-code-plugin), also for enabling it for a whole team.
+
 Add the outputs to the reviewed repository's `.gitignore`:
 
 ```gitignore

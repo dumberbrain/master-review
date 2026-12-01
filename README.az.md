@@ -36,6 +36,15 @@ Bu, bütün skill-ləri Claude Code (`.claude/skills/`) və Codex, Copilot, Gemi
 
 Bax: [docs/agents.md](docs/agents.md#installing).
 
+**Və ya Claude Code-da plugin kimi quraşdırın** (repozitoriyanıza heç nə kopyalanmır):
+
+```text
+/plugin marketplace add https://github.com/dumberbrain/master-review.git
+/plugin install master-review@master-review
+```
+
+Bax: [docs/agents.md](docs/agents.md#claude-code-plugin), bütün komanda üçün aktivləşdirmə də orada.
+
 Nəticə fayllarını yoxlanılan repozitoriyanın `.gitignore` faylına əlavə edin:
 
 ```gitignore

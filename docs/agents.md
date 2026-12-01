@@ -6,6 +6,7 @@ scripts. Any agent that supports Agent Skills and can run shell commands can use
 
 - [Supported agents](#supported-agents)
 - [Installing](#installing)
+- [Claude Code plugin](#claude-code-plugin)
 - [Running a skill](#running-a-skill)
 - [What an agent needs](#what-an-agent-needs)
 - [Rules for portable skills](#rules-for-portable-skills)
@@ -94,6 +95,42 @@ Which folders to install:
 
 You can also copy the folders by hand, e.g. `.agents/skills/review-repo/` →
 `<repo>/.agents/skills/review-repo/`. Always copy the whole folder.
+
+## Claude Code plugin
+
+For Claude Code there is a second way: this repository is a plugin marketplace
+(`.claude-plugin/marketplace.json`) with one plugin, `master-review`
+(`plugins/master-review/`). Nothing is copied into your repositories, and everyone gets
+updates from one place.
+
+```text
+/plugin marketplace add https://github.com/dumberbrain/master-review.git
+/plugin install master-review@master-review
+```
+
+The skills then appear as `master-review:review-diff`, `master-review:review-change` and
+`master-review:review-repo`; `/review-diff` etc. still work. They write their work folders and
+reports in the current working directory, as before. If the repository is private, everyone
+needs git access to it (`gh auth login` or SSH).
+
+To enable it for a whole team, commit this to the team repository's `.claude/settings.json`;
+Claude Code offers to install the plugin when someone trusts the folder:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "master-review": { "source": { "source": "git", "url": "https://github.com/dumberbrain/master-review.git" } }
+  },
+  "enabledPlugins": { "master-review@master-review": true }
+}
+```
+
+To ship an update: change the skills under `.claude/skills/`, run `npm run sync` (it regenerates
+`plugins/master-review/skills/`), bump `version` in
+`plugins/master-review/.claude-plugin/plugin.json`, and push. Users run
+`/plugin marketplace update master-review`.
+
+The plugin is for Claude Code only; use the install script above for the other agents.
 
 ## Running a skill
 

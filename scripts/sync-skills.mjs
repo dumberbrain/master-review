@@ -8,7 +8,9 @@
 //      its own;
 //   2. mirrors every `.claude/skills/<name>/` into `.agents/skills/<name>/` (the cross-agent
 //      folder read by Codex, Copilot, Gemini CLI and Cursor) and `.junie/skills/<name>/`
-//      (extra files in a mirror are deleted; skills that exist only in a mirror are left alone).
+//      and `plugins/master-review/skills/<name>/` (the Claude Code plugin, see
+//      .claude-plugin/marketplace.json); extra files in a mirror are deleted, skills that exist
+//      only in a mirror are left alone.
 //
 // usage: node scripts/sync-skills.mjs [--check]
 //   --check  report what is out of sync without writing anything (exit 1 when out of sync)
@@ -17,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const SOURCE = '.claude/skills';
-export const MIRRORS = ['.agents/skills', '.junie/skills'];
+export const MIRRORS = ['.agents/skills', '.junie/skills', 'plugins/master-review/skills'];
 
 // Paths (files or folders) copied from one skill into another. Files that exist only in the
 // target (e.g. review-repo/rules/repo.md) are kept.

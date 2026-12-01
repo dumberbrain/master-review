@@ -36,7 +36,7 @@ export const PACKS = {
 // Tracked files that never go into the copy: this script and its test (they name the
 // resources), the generated mirrors (re-created by `npm run sync` in the copy) and local
 // work data.
-const EXCLUDE = [/^scripts\/export-public\.mjs$/, /^test\/export-public\.test\.mjs$/, /^\.agents\//, /^\.junie\//, /^diff\.txt$/];
+const EXCLUDE = [/^scripts\/export-public\.mjs$/, /^test\/export-public\.test\.mjs$/, /^\.agents\//, /^\.junie\//, /^plugins\/[^/]+\/skills\//, /^diff\.txt$/];
 
 // Lines that document the export itself are dropped from the copy.
 const EXPORT_LINE = /export-public|npm run export/;

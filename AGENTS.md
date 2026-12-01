@@ -22,8 +22,9 @@ helper does everything deterministic (parsing, line anchoring, validation, rende
 
 ## Where to edit — the single-source rule
 
-- **Edit skills only under `.claude/skills/`.** `.agents/skills/` and `.junie/skills/` are
-  generated mirrors; never edit them by hand.
+- **Edit skills only under `.claude/skills/`.** `.agents/skills/`, `.junie/skills/` and
+  `plugins/master-review/skills/` (the Claude Code plugin) are generated mirrors; never edit them
+  by hand. Bump `version` in `plugins/master-review/.claude-plugin/plugin.json` when you ship.
 - **Edit shared files only in `review-diff`:** `rules/config.json` and `rules/packs/*` (except
   `review-repo/rules/packs/repo/`),
   `lib/errors.mjs`, `lib/languages.mjs`, `lib/rules.mjs`. `review-repo` receives a copy.

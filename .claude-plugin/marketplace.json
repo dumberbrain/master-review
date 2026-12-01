@@ -1,0 +1,16 @@
+{
+  "name": "master-review",
+  "owner": {
+    "name": "master-review maintainers"
+  },
+  "metadata": {
+    "description": "Code review skills for AI coding agents."
+  },
+  "plugins": [
+    {
+      "name": "master-review",
+      "source": "./plugins/master-review",
+      "description": "Review skills: review-diff (pasted PR/MR diffs), review-change (a diff with its project) and review-repo (a whole repository)."
+    }
+  ]
+}

@@ -30,6 +30,8 @@ How this repository is organized and how to change it safely. The same rules are
     rules/*                  ← copied from review-diff
 .agents/skills/              ← generated mirror (Codex, Copilot, Gemini CLI, Cursor)
 .junie/skills/               ← generated mirror (Junie)
+.claude-plugin/marketplace.json  ← Claude Code marketplace (lists plugins/master-review)
+plugins/master-review/       ← Claude Code plugin: .claude-plugin/plugin.json + skills/ (generated mirror)
 scripts/
   sync-skills.mjs            regenerates mirrors and shared copies; --check reports drift
   install-skills.mjs         installs skills into another repository or ~/
@@ -57,8 +59,8 @@ delete or rename a shared rule file, also delete the old copy under `review-repo
 
 - it copies the shared paths listed in `SHARED` in `scripts/sync-skills.mjs` from
   `review-diff` to `review-repo` and `review-change`;
-- it mirrors every `.claude/skills/<skill>/` exactly into `.agents/skills/` and
-  `.junie/skills/`.
+- it mirrors every `.claude/skills/<skill>/` exactly into `.agents/skills/`,
+  `.junie/skills/` and `plugins/master-review/skills/`.
 
 `npm test` includes `sync --check` and fails when anything is out of date, so a forgotten sync
 cannot be committed unnoticed.
