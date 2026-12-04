@@ -9,13 +9,19 @@ const RISKS = [
   { tag: 'auth', path: true, re: /\b(auth\w*|login|logout|session|jwt|oauth|passw(or)?d|permissions?|roles?|admin|acl|csrf|tenant)\b/i },
   { tag: 'secrets', path: true, re: /(api[_-]?key|secret|private[_-]?key|credential|access[_-]?token)/i },
   { tag: 'injection', re: /\b(eval|exec|execSync|spawn|child_process|Runtime\.getRuntime|Process\.Start|os\/exec|new Function)\b|\b(select|insert|update|delete)\b[^\n]*\b(from|into|set|where)\b[^\n]*(\+|\$\{|%s|\{0\}|f")/i },
-  { tag: 'html', re: /(innerHTML|outerHTML|dangerouslySetInnerHTML|v-html|document\.write|insertAdjacentHTML)/ },
+  { tag: 'html', re: /(innerHTML|outerHTML|dangerouslySetInnerHTML|v-html|document\.write|insertAdjacentHTML|bypassSecurityTrust\w*)/ },
+  // Streams and timers that need teardown (Angular / RxJS, also plain DOM timers).
+  { tag: 'reactivity', re: /\.subscribe\(|\bshareReplay\(|\beffect\(|\bsetInterval\(|\baddEventListener\(|\b(Resize|Intersection|Mutation)Observer\b/ },
   { tag: 'crypto', re: /\b(md5|sha1|Math\.random|createCipher\w*|DES|ECB|RNGCryptoServiceProvider|math\/rand)\b/ },
   { tag: 'network', re: /\b(fetch|axios|XMLHttpRequest|HttpClient|http\.(Get|Post|NewRequest)|redirect|cors|set-cookie|cookie)\b/i },
   { tag: 'concurrency', re: /\b(go func|sync\.Mutex|mutex|synchronized|Task\.Run|Parallel\.|ConcurrentHashMap|Interlocked|async void)\b/ },
   // SQL keywords are matched in upper case only: `truncate` is also a CSS class, `alter` a word.
   { tag: 'data', pathRe: /(^|\/)(migrations?|schema)(\/|\.|$)|\.sql$/i, re: /\b(DROP|ALTER) TABLE\b|\bTRUNCATE( TABLE)?\s+\w/ },
 ];
+
+// Safeguards whose removal is a classic regression: validation, guards, teardown, error
+// handling, null checks, authorization. Searched in removed lines that do not come back.
+const SAFEGUARD = /\bValidators\.|\brequired\b|\bcan(Activate|Match|Deactivate|Load)\b|\btakeUntil(Destroyed)?\(|\bfinalize\(|\bcatchError\(|\bcatch\s*\(|\bif\s*\(\s*!|\b[Aa]uthoriz\w*|\[Authorize|\bunsubscribe\(|\bclear(Interval|Timeout)\(|\bremoveEventListener\(|\bdisconnect\(\)|\bvalidate\w*\(/;
 
 // Files where indentation is syntax: a whitespace-only change there is a real change.
 const INDENT_SENSITIVE = /\.(py|pyi|ya?ml|haml|pug|slim|sass|styl|coffee|nim|fs|fsx)$|(^|\/)(Makefile|[^/]*\.mk)$/i;
@@ -73,6 +79,8 @@ export function triageFile(filePath, patch) {
   }
   const code = added.join('\n');
   const risk = RISKS.filter((r) => r.re.test(code) || (r.path && r.re.test(filePath)) || r.pathRe?.test(filePath)).map((r) => r.tag);
+  const kept = new Set(added.map((l) => l.trim()));
+  if (removed.some((l) => SAFEGUARD.test(l) && !kept.has(l.trim()))) risk.push('removed-guard');
   const isTest = TEST_PATH.test(filePath);
   if (isTest) risk.push('test');
   // A risk tag outweighs size: a one-line eval() ranks above a 500-line plain change.

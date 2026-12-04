@@ -127,3 +127,20 @@ good: const claims = jwt.verify(token, PUBLIC_KEY, { algorithms: ["RS256"], issu
 bad:  const items = await db.items.find().limit(Number(req.query.limit));
 good: const items = await db.items.find().limit(Math.min(parseLimit(req.query.limit), MAX_PAGE_SIZE));
 ```
+
+### GEN-021 — Safeguard removed by the change
+
+- **severity**: major
+- **status**: active
+- **applies-to**: removed lines (`-` in the diff) of validation, guards, teardown, error handling and authorization
+- **look-for**: a removed validator (`required`, length or format check), route guard, authorization attribute or check, null / empty guard, `catch` / `catchError` / `finalize`, unsubscribe or other cleanup, rate limit or test, that the new code does not replace; a weakened one (`exhaustMap` → `switchMap` on a write, `finalize` moved into the success path only, a check narrowed to fewer cases)
+- **not-a-finding**: a check that moved elsewhere (a guard, interceptor, middleware, shared validator, base class or the server) — search for it before reporting; a removal the PR description explains as intended
+- **why**: the change silently re-opens a bug, a security hole or a leak that the removed line was there to prevent, and reviewers who read only the added lines miss it
+- **fix**: restore the safeguard, or move it to where the new code needs it; if it is truly obsolete, say why in the PR
+- **sources**: https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html, https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html, https://github.com/yogndrr/engineering-standards
+
+```text
+bad:  - email: ['', [Validators.required, Validators.email]],
+      + email: [''],
+good: keep the validators, or validate the same rule where the form now delegates it
+```

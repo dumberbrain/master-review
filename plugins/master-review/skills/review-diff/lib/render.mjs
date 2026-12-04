@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { SEVERITIES } from './rules.mjs';
+import { describeStack } from './stack.mjs';
 
 const FENCE_LANG = {
   '.cs': 'csharp',
@@ -77,6 +78,7 @@ function renderFinding(f, n, platform, anchored) {
   out.push(`#### ${n}. [${f.severity}] ${f.ruleId} — ${f.title}${where}`, '');
   const note = statusNote(f);
   if (note) out.push(note, '');
+  if (f.verify) out.push(`> **Verify before posting** — ${f.verify}`, '');
   if (anchored) out.push(`**Where to paste**: ${wherePaste(f, platform)}`, '');
   else if (f.path) out.push(`**File**: \`${f.path}\` — add as a general merge request comment.`, '');
   const body = commentBody(f, platform);
@@ -106,6 +108,7 @@ export function renderReview(report) {
     `| Source | pasted diff (\`${mr.url.replace(/^file:/, '')}\`) |`,
     `| Platform | ${platformLabel(mr)} |`,
     `| Reviewed at | ${report.reviewedAt} |`,
+    ...(mr.stack && Object.keys(mr.stack).length ? [`| Stack | ${describeStack(mr.stack)} |`] : []),
     '',
     '## Summary',
     '',
@@ -131,7 +134,7 @@ export function renderReview(report) {
 
   out.push('## Findings', '');
   if (anchored.length === 0) {
-    out.push(report.mode === 'post' && report.findings.length ? 'All anchored findings were posted.' : 'No findings.', '');
+    out.push(report.mode === 'post' && report.findings.length ? 'All anchored findings were posted.' : 'No actionable findings.', '');
     if (report.findings.length === 0 && s.reviewedFiles?.length) {
       out.push('Reviewed files:', '', ...s.reviewedFiles.map((p) => `- \`${p}\``), '');
     }
@@ -149,6 +152,14 @@ export function renderReview(report) {
   if (notes.length) {
     out.push('## Not anchored / general notes', '', 'Findings that could not be mapped to a diff line or are not line-specific.', '');
     for (const f of notes) out.push(...renderFinding(f, ++n, platform, false));
+  }
+
+  // What reading the code could not settle (server checks, bundle size, contrast, …).
+  const toVerify = [...anchored, ...notes].map((f, i) => ({ f, n: i + 1 })).filter(({ f }) => f.verify);
+  if (toVerify.length) {
+    out.push('## Requires verification', '', 'Check these before posting; the review could not settle them from the code alone.', '');
+    for (const { f, n: k } of toVerify) out.push(`- #${k} ${f.ruleId} \`${f.path ?? 'general'}${f.line ? `:${f.line}` : ''}\` — ${f.verify}`);
+    out.push('');
   }
   return `${out.join('\n').trimEnd()}\n`;
 }
