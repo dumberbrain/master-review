@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CliError, EXIT } from './errors.mjs';
+import { FRAMEWORKS, parseSince } from './stack.mjs';
 
 export const RULES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'rules');
 export const CONFIG_FILE = 'config.json';
@@ -17,7 +18,7 @@ const PACK_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const EXTENSION = /^\.[a-z0-9]+$/;
 const REQUIRED_FIELDS = ['look-for', 'why', 'fix'];
 
-const PROJECT_KEYS = ['$schema', 'packs', 'languages', 'skip', 'rules'];
+const PROJECT_KEYS = ['$schema', 'packs', 'languages', 'skip', 'rules', 'frameworks'];
 const PACK_KEYS = ['title', 'url', 'enabled', 'dir'];
 const RULE_OVERRIDE_KEYS = ['severity', 'status'];
 
@@ -160,12 +161,15 @@ function mergeLanguages(languages, defs, where) {
     const at = `${where}: languages.${name}`;
     if (name === GENERAL || !PACK_NAME.test(name)) fail(`${at}: invalid language name`);
     if (!isObject(def)) fail(`${at} must be an object`);
-    checkKeys(def, ['extensions'], at);
+    checkKeys(def, ['extensions', 'framework'], at);
+    if (def.framework !== undefined && (typeof def.framework !== 'string' || !PACK_NAME.test(def.framework))) {
+      fail(`${at}.framework must be a framework name like "angular"`);
+    }
     const ext = def.extensions;
     if (!Array.isArray(ext) || ext.length === 0 || !ext.every((e) => typeof e === 'string' && EXTENSION.test(e))) {
       fail(`${at}.extensions must be a non-empty list like [".py"] (lowercase, with the dot)`);
     }
-    languages[name] = { extensions: [...ext] };
+    languages[name] = def.framework ? { extensions: [...ext], framework: def.framework } : { extensions: [...ext] };
   }
 }
 
@@ -190,6 +194,18 @@ function loadPackFiles(pack, languages) {
     }
     return { ...parsed, id, path: abs, pack: pack.name, enabled: pack.enabled, language, prefix };
   });
+}
+
+// The project config's `frameworks`: { "angular": true | false | 17 | "17" }.
+function checkFrameworks(defs, where) {
+  if (defs === undefined) return {};
+  if (!isObject(defs)) fail(`${where}: "frameworks" must be an object like { "angular": 17 }`);
+  for (const [name, v] of Object.entries(defs)) {
+    if (!FRAMEWORKS.includes(name)) fail(`${where}: frameworks.${name}: unknown framework (known: ${FRAMEWORKS.join(', ')})`);
+    const ok = typeof v === 'boolean' || (Number.isInteger(v) && v > 0) || (typeof v === 'string' && /^\d+(\.\d+)*$/.test(v));
+    if (!ok) fail(`${where}: frameworks.${name} must be true, false or a major version like 17`);
+  }
+  return { ...defs };
 }
 
 function applyOverrides(byId, overrides, where) {
@@ -228,12 +244,14 @@ export function loadRuleSet({ rulesDir = RULES_DIR, projectConfig = null, extraP
   addPacks(packs, extraPacks, { baseDir: rulesDir, where: 'skill packs', origin: 'built-in' });
 
   let project = {};
+  let frameworks = {};
   if (projectConfig) {
     project = readJsonFile(projectConfig, 'project config');
     if (!isObject(project)) fail(`${projectConfig} must be a JSON object`);
     checkKeys(project, PROJECT_KEYS, projectConfig);
     mergeLanguages(languages, project.languages, projectConfig);
     mergeSkip(skip, project.skip, projectConfig);
+    frameworks = checkFrameworks(project.frameworks, projectConfig);
     addPacks(packs, project.packs, { baseDir: path.dirname(projectConfig), where: projectConfig, origin: 'project' });
   }
 
@@ -252,12 +270,13 @@ export function loadRuleSet({ rulesDir = RULES_DIR, projectConfig = null, extraP
         prefix: f.prefix,
         severity: r.fields.severity,
         status: r.fields.status,
+        since: r.fields.since,
       });
     }
   }
   const overrides = applyOverrides(byId, project.rules, projectConfig);
 
-  return { configFile, projectConfig, languages, skip, packs, files, byId, overrides };
+  return { configFile, projectConfig, languages, skip, packs, files, byId, overrides, frameworks };
 }
 
 // Problems an author must fix in the rule files (the CLI `rules` command and the tests use it).
@@ -273,6 +292,9 @@ export function lintRuleSet(ruleSet) {
       if (!SEVERITIES.includes(r.fields.severity)) add(file, r.line, `${r.id}: severity must be one of ${SEVERITIES.join(', ')}`);
       if (!STATUSES.includes(r.fields.status)) add(file, r.line, `${r.id}: status must be one of ${STATUSES.join(', ')}`);
       for (const field of REQUIRED_FIELDS) if (!r.fields[field]) add(file, r.line, `${r.id}: missing ${field}`);
+      if (r.fields.since !== undefined && !parseSince(r.fields.since)) {
+        add(file, r.line, `${r.id}: since must be "<framework> <major version>", e.g. "angular 17"`);
+      }
     }
   }
   return problems;

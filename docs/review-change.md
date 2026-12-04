@@ -51,7 +51,9 @@ directory, not into the project.
 ## What happens during a run
 
 1. **Parse.** The helper parses the diff into `.review-change/mr.json`, exactly like
-   `review-diff`.
+   `review-diff`, but with `--project`: the framework and its version (e.g. Angular from
+   `package.json` and the lockfile) come from the project, so the rule index holds only the
+   rules that fit that version. See [framework rules](rules.md#framework-rules-and-version-gates).
 2. **Project context.** `context.mjs` describes the project in `.review-change/project.json`:
    - folder structure with file counts;
    - files to read first (README, `AGENTS.md`, CI, config, manifests);

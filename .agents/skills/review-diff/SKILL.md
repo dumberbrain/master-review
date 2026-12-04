@@ -37,13 +37,17 @@ author's trust. Read only what the steps say — the helper has already done the
    when it exists). Exit 1: show the message and stop (not a git diff → ask for the full
    `.diff`; config/rule error → the user must fix it).
    Stdout gives `rules.index` (the rule index file), `batches` (patch files, riskiest first),
-   `risk` (tags per file) and `skippedFiles` (already triaged out: never review them).
+   `risk` (tags per file), `stack` (frameworks found, e.g. Angular and its version),
+   `size` and `skippedFiles` (already triaged out: never review them).
    **Do not read `mr.json`**; the batches contain everything you need.
+   `size.large`: tell the user the diff is large and that batches are read riskiest first;
+   then go on.
 
 2. **Read the rule index** — read `rules.index` once. One line per active rule:
-   `ID severity · title — look-for`, grouped by rule file and language; overrides are
-   already applied. A file may cite only rules from sections whose language is in its
-   `rules:` list.
+   `ID severity · title — look-for — not: …`, grouped by rule file and language; overrides and
+   version gates are already applied. `not:` lists what is never a finding for that rule —
+   respect it. A file may cite only rules from sections whose language is in its `rules:` list.
+   Follow the project's own architecture and version: never suggest an API it does not have.
 
 3. **Review batch by batch** — read each `batches[].file` in order. Each file starts with
    `### path [change · rules: … · risk: …]`; then every line with a number is commentable
@@ -57,10 +61,15 @@ author's trust. Read only what the steps say — the helper has already done the
    - Before citing a rule whose `why`/`fix` you cannot state precisely, run
      `HELPER rule <ID> [ID…]` (prints why, fix, example). Only for rules you will cite.
    - Same problem repeated → one finding at the first occurrence, others named in its body.
+   - Removed lines matter too: where `risk` has `removed-guard`, check whether a validator,
+     guard, cleanup, error handler or null check was removed without replacement (`GEN-021`);
+     not when it reappears elsewhere in the diff.
 
 4. **Verify, then write findings** — for each candidate, re-read its numbered lines and ask:
    is it really wrong in this code (not just possibly)? would a senior reviewer on this team
-   leave this comment? Drop it if not. Then set `confidence`:
+   leave this comment? Can you name the exact line, the wrong outcome and the smallest fix?
+   Drop it if not, and drop taste, cosmetic renames and blanket "extract a constant". Then set
+   `confidence`:
    `high` — certain from the shown code; `medium` — very likely, depends on code not shown;
    `low` — a guess (the helper drops these; better not to write them). Save
    `.review-comment/findings.json`:
@@ -82,6 +91,9 @@ author's trust. Read only what the steps say — the helper has already done the
    - `body`: 1–4 friendly sentences — what is wrong, why it matters, what to do. No rule text dumps.
    - `suggestion` only as a drop-in replacement for exactly `startLine..line`, with the file's
      indentation; otherwise omit it or add `"dropIn": false` for an illustrative snippet.
+   - `verify`: when the finding depends on something the diff cannot show (a server-side
+     check, bundle size, contrast), add `"verify": "<what to check>"`; it is listed under
+     "Requires verification".
 
 5. **Validate** — `HELPER validate .review-comment/mr.json .review-comment/findings.json --out .review-comment/review.json`
    - Exit 1 lists `invalid` entries with reasons: fix them and rerun. Never guess a line

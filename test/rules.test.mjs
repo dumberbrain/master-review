@@ -56,12 +56,13 @@ for (const set of ruleSets) {
   });
 }
 
-test('the built-in packs keep every rule id that existed before packs (122 language rules + 15 REPO)', () => {
+// Ids are never renumbered: the counts only grow when rules are added (GEN-021, NG-001…024).
+test('the built-in packs keep every rule id that existed before packs (122 language rules + 15 REPO), plus new ones', () => {
   const rules = loadRuleSet({ rulesDir: path.join(REPO_SKILL, 'rules'), extraPacks: REPO_PACKS });
   const count = (prefix) => [...rules.byId.keys()].filter((id) => id.startsWith(`${prefix}-`)).length;
   assert.deepEqual(
-    { GEN: count('GEN'), CS: count('CS'), GO: count('GO'), JAVA: count('JAVA'), JS: count('JS'), TS: count('TS'), REACT: count('REACT'), REPO: count('REPO') },
-    { GEN: 20, CS: 20, GO: 16, JAVA: 16, JS: 15, TS: 15, REACT: 20, REPO: 15 },
+    { GEN: count('GEN'), CS: count('CS'), GO: count('GO'), JAVA: count('JAVA'), JS: count('JS'), TS: count('TS'), REACT: count('REACT'), REPO: count('REPO'), NG: count('NG') },
+    { GEN: 21, CS: 20, GO: 16, JAVA: 16, JS: 15, TS: 15, REACT: 20, REPO: 15, NG: 24 },
   );
 });
 

@@ -66,10 +66,14 @@ Say **"GitLab"** when the diff comes from a GitLab MR. The platform changes two 
 
    For every other file it finds the rule files of the enabled [packs](rules.md#packs) that
    apply, tags risks found in the added code and path (`auth`, `secrets`, `injection`,
-   `html`, `crypto`, `network`, `concurrency`, `data`, `test`) and writes two token-lean
+   `html`, `reactivity`, `crypto`, `network`, `concurrency`, `data`, `test`) and in the
+   removed lines (`removed-guard`: a validator, guard, cleanup or error handler that was
+   deleted and does not come back), detects frameworks such as Angular
+   ([framework rules](rules.md#framework-rules-and-version-gates)) and writes two token-lean
    views for the agent:
    - `rules.md` — a **rule index**: one line per active rule (id, effective severity, title,
-     `look-for`) of only the rule files this diff needs. The full `why` / `fix` / example
+     `look-for`, `not-a-finding`) of only the rule files this diff needs, without rules for
+     framework versions newer than the project's. The full `why` / `fix` / example
      of a rule is fetched with `rule <ID>` only for rules the agent cites;
    - `patches/NN.md` — the patches as plain text, riskiest files first, in batches of about
      24 000 characters. Every **commentable line** (added or context, the only lines GitHub
@@ -83,14 +87,15 @@ Say **"GitLab"** when the diff comes from a GitLab MR. The platform changes two 
    re-checks every candidate and drops the ones it cannot back up.
 4. **Validate.** The helper checks every finding:
    - the rule exists and is active;
-   - the rule applies to the file's language;
+   - the rule applies to the file's language, and to the project's framework version;
    - the line (or line range) is commentable and inside a single hunk.
 
    Invalid findings are sent back to the agent to fix. Findings whose line is not in the diff
    are kept as **not anchored** notes. To keep the review precise, the helper then leaves out
    low-confidence findings and keeps at most 3 `suggestion`-severity findings (the most
    confident); `review.md` says how many were left out, and `review.json` keeps them under
-   `dropped`.
+   `dropped`. Findings with a `verify` note are also listed under **Requires verification**:
+   what the agent could not settle from the code (a server-side check, bundle size, contrast).
 5. **Render.** The helper writes `review.md`.
 6. **Report.** The agent tells you the output path, the counts per severity and the top
    three findings.
@@ -165,7 +170,7 @@ is installed). Output is JSON on stdout. Exit code 0 means success, 1 means inva
 
 | Command | Purpose |
 |-|-|
-| `parse <file.diff> --out <mr.json> [--platform github\|gitlab] [--title <text>] [--config <file>] [--batch-chars <n>]` | split and triage the diff, attach rule files and commentable lines; writes the rule index `rules.md` and the numbered patch batches `patches/NN.md` next to `mr.json`; prints the rule set (`rules`), the `batches`, the `risk` tags and the skipped files |
+| `parse <file.diff> --out <mr.json> [--platform github\|gitlab] [--title <text>] [--config <file>] [--project <dir>] [--batch-chars <n>]` | split and triage the diff, attach rule files and commentable lines; writes the rule index `rules.md` and the numbered patch batches `patches/NN.md` next to `mr.json`; prints the rule set (`rules`), the `batches`, the `risk` tags, `size` (`large` above 2000 added lines or 50 files), `stack` (detected frameworks) and the skipped files. `--project` reads the framework version from that folder (review-change passes it) |
 | `rule <RULE-ID> [RULE-ID...] [--config <file>]` | print the full `why`, `fix`, `appliesTo` and example of the named rules; exit 1 if an id is unknown |
 | `lines <mr.json> [path]` | print the commentable line ranges and hunks of one or all files |
 | `validate <mr.json> <findings.json> --out <review.json> [--config <file>] [--max-suggestions <n>]` | check findings; prints the counts, a `dropped` list (low confidence, or `suggestion`s over the limit, default 3) and an `invalid` list; writes nothing if any finding is invalid. Uses the config recorded by `parse` unless `--config` is given |
@@ -187,6 +192,7 @@ Findings file (`findings.json`): a JSON array.
 | `body` | yes | 1–4 sentences of Markdown |
 | `severity` | no | defaults to the rule's severity |
 | `confidence` | no | `high`, `medium` (default) or `low`; `low` findings are left out of the report |
+| `verify` | no | what must be checked before posting (the code alone cannot settle it); listed under "Requires verification" |
 | `suggestion` | no | replacement code for `startLine..line` |
 | `dropIn` | no | `false` when `suggestion` is illustrative, not a direct replacement |
 | `general` | no | `true` for a note that is not tied to a line |

@@ -33,7 +33,8 @@ export function matchGlob(glob, filePath) {
 // Returns the rule files for a path, from the rule set's enabled packs: every "general" file
 // plus the files of every language whose extensions match (`.tsx` → typescript and react).
 // Ids are "<pack>/<file>.md"; general files come first, then languages in config order.
-export function rulesFor(filePath, ruleSet) {
+// A language with a `framework` (e.g. angular) applies only when `stack` has that framework.
+export function rulesFor(filePath, ruleSet, { stack = {} } = {}) {
   for (const glob of ruleSet.skip ?? []) {
     if (matchGlob(glob, filePath)) {
       return { language: null, ruleFiles: [], skipped: { reason: 'generated-or-lockfile' } };
@@ -41,7 +42,7 @@ export function rulesFor(filePath, ruleSet) {
   }
   const ext = path.posix.extname(filePath.replace(/\\/g, '/')).toLowerCase();
   const matched = Object.entries(ruleSet.languages)
-    .filter(([, l]) => l.extensions.includes(ext))
+    .filter(([, l]) => l.extensions.includes(ext) && (!l.framework || stack[l.framework]))
     .map(([name]) => name);
   const order = ['general', ...matched];
   const ruleFiles = ruleSet.files

@@ -1,5 +1,6 @@
 // Token-lean views of the merge request for the agent: a one-line-per-rule index instead of the
 // full rule files, and plain-text patches with new-side line numbers instead of escaped JSON.
+import { describeStack, parseSince, sinceAllows } from './stack.mjs';
 
 export const BATCH_CHARS = 24000;
 
@@ -8,29 +9,36 @@ function languagesOf(ruleSet, ruleFileIds) {
   return [...new Set(ruleFileIds.map((id) => byId.get(id)?.language).filter(Boolean))];
 }
 
-/**
- * Markdown index of every active rule in the given rule files: id, effective severity, title
- * and `look-for` (what detection needs). `why` / `fix` / examples stay out; the agent fetches
- * them with the `rule` command only for rules it is about to cite.
- */
 export const DIFF_INDEX_NOTE = 'Cite a rule only for a file whose `rules:` list (in the patch batch header) contains the section language.';
 
-export function ruleIndex(ruleSet, ruleFileIds, { note = DIFF_INDEX_NOTE } = {}) {
+/**
+ * Markdown index of every active rule in the given rule files: id, effective severity, title,
+ * `look-for` (what detection needs) and `not-a-finding` (what precision needs). `why` / `fix` /
+ * examples stay out; the agent fetches them with the `rule` command only for rules it cites.
+ * Rules gated by `since` are left out when the stack's version is known and lower, and marked
+ * with their minimum version when it is unknown.
+ */
+export function ruleIndex(ruleSet, ruleFileIds, { note = DIFF_INDEX_NOTE, stack = {} } = {}) {
   const wanted = new Set(ruleFileIds);
   const out = [
     '# Rule index',
     '',
     note,
-    'Format: `ID severity · title — look-for`. Full why/fix/example: `HELPER rule <ID>`.',
+    'Format: `ID severity · title — look-for`; `not:` is what is never a finding for that rule. Full why/fix/example: `HELPER rule <ID>`.',
   ];
+  const described = describeStack(stack);
+  if (described) out.push(`Stack: ${described}. Rules for newer versions are left out; never suggest an API this version lacks.`);
   let count = 0;
   for (const f of ruleSet.files) {
     if (!wanted.has(f.id)) continue;
     const lines = [];
     for (const r of f.rules) {
       const eff = ruleSet.byId.get(r.id);
-      if (!eff || eff.status !== 'active') continue;
-      lines.push(`- ${r.id} ${eff.severity} · ${r.title} — ${r.fields['look-for'] ?? ''}`);
+      if (!eff || eff.status !== 'active' || !sinceAllows(r.fields.since, stack)) continue;
+      const since = parseSince(r.fields.since);
+      const gate = since && stack[since.framework]?.version == null ? ` (${since.framework} ≥${since.version})` : '';
+      const not = r.fields['not-a-finding'] ? ` — not: ${r.fields['not-a-finding']}` : '';
+      lines.push(`- ${r.id} ${eff.severity} · ${r.title}${gate} — ${r.fields['look-for'] ?? ''}${not}`);
     }
     if (!lines.length) continue;
     count += lines.length;
@@ -58,6 +66,8 @@ export function ruleDetails(ruleSet, ids) {
       severity: eff.severity,
       status: eff.status,
       appliesTo: r.fields['applies-to'],
+      since: r.fields.since,
+      notAFinding: r.fields['not-a-finding'],
       why: r.fields.why,
       fix: r.fields.fix,
       example: r.example,

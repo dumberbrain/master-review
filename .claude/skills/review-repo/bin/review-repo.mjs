@@ -88,7 +88,7 @@ const commands = {
     // Rule files to load: every general one (repository-wide findings) plus the priority files' ones.
     const general = ruleSet.files.filter((f) => f.enabled && f.language === GENERAL).map((f) => f.id);
     const indexPath = path.join(path.dirname(out), 'rules.md').replace(/\\/g, '/');
-    const index = ruleIndex(ruleSet, [...general, ...scan.priority.flatMap((p) => p.ruleFiles)], { note: REPO_INDEX_NOTE });
+    const index = ruleIndex(ruleSet, [...general, ...scan.priority.flatMap((p) => p.ruleFiles)], { note: REPO_INDEX_NOTE, stack: scan.stack });
     writeFile(indexPath, index.text);
     const rules = {
       config: ruleSet.projectConfig,

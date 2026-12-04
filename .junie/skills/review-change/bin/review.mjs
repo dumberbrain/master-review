@@ -8,12 +8,17 @@ import { MAX_SUGGESTIONS } from '../lib/findings.mjs';
 import { buildMr, loadLocalDiff } from '../lib/merge-request.mjs';
 import { renderReview } from '../lib/render.mjs';
 import { describeRuleSet, findProjectConfig, loadRuleSet } from '../lib/rules.mjs';
+import { detectFromDiff, detectFromProject, resolveStack } from '../lib/stack.mjs';
+
+// Above this a diff is "large": the agent says so and reads the riskiest batches first.
+const LARGE = { addedLines: 2000, files: 50 };
 
 const USAGE = `usage: review.mjs <command> [args]
 
-  parse <file.diff> --out <mr.json> [--platform github|gitlab] [--title <text>] [--config <file>] [--batch-chars <n>]
+  parse <file.diff> --out <mr.json> [--platform github|gitlab] [--title <text>] [--config <file>]
+        [--project <dir>] [--batch-chars <n>]
       also writes rules.md (rule index) and patches/NN.md (numbered patches, riskiest first)
-      next to <mr.json>
+      next to <mr.json>; --project reads the framework version from that folder
   rule <RULE-ID> [RULE-ID...] [--config <file>]
   lines <mr.json> [path]
   validate <mr.json> <findings.json> --out <review.json> [--config <file>] [--max-suggestions <n>]
@@ -81,12 +86,19 @@ const commands = {
       throw new CliError(`${diffPath} is not a unified git diff (no "diff --git a/... b/..." headers found)`, EXIT.INPUT);
     }
     const ruleSet = loadRuleSet({ projectConfig: findProjectConfig(flags.config) });
-    const mr = { ...buildMr(raw, ruleSet), ruleConfig: ruleSet.projectConfig };
+    if (flags.project !== undefined && !(fs.existsSync(flags.project) && fs.statSync(flags.project).isDirectory())) {
+      throw new CliError(`--project is not a directory: ${flags.project}`, EXIT.INPUT);
+    }
+    // The project folder (review-change) knows the framework and its version far better than
+    // the hunks do; the diff is the fallback. The config's `frameworks` overrides both.
+    const detected = { ...detectFromDiff(raw.files), ...(flags.project ? detectFromProject(path.resolve(flags.project)) : {}) };
+    const stack = resolveStack(detected, ruleSet.frameworks);
+    const mr = { ...buildMr(raw, ruleSet, { stack }), ruleConfig: ruleSet.projectConfig };
     writeFile(out, JSON.stringify(mr, null, 2));
     const reviewable = mr.files.filter((f) => !f.skipped);
     const work = path.dirname(out);
     const rel = (...p) => path.join(work, ...p).replace(/\\/g, '/');
-    const index = ruleIndex(ruleSet, [...new Set(reviewable.flatMap((f) => f.ruleFiles))]);
+    const index = ruleIndex(ruleSet, [...new Set(reviewable.flatMap((f) => f.ruleFiles))], { stack });
     writeFile(rel('rules.md'), index.text);
     const patchDir = rel('patches');
     if (fs.existsSync(patchDir)) {
@@ -107,11 +119,14 @@ const commands = {
       indexedRules: index.rules,
     };
     if (Object.keys(ruleSet.overrides).length) summary.overrides = ruleSet.overrides;
+    const addedLines = reviewable.reduce((n, f) => n + f.patch.split('\n').filter((l) => l.startsWith('+')).length, 0);
     print({
       platform: mr.platform,
       title: mr.title,
       files: mr.files.length,
       skipped: mr.files.length - reviewable.length,
+      size: { reviewable: reviewable.length, addedLines, large: addedLines > LARGE.addedLines || reviewable.length > LARGE.files },
+      ...(Object.keys(stack).length ? { stack } : {}),
       rules: summary,
       batches,
       risk: Object.fromEntries(reviewable.filter((f) => f.risk.length).map((f) => [f.path, f.risk.join(', ')])),

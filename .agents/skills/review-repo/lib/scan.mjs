@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { matchGlob, rulesFor } from './languages.mjs';
+import { detectFromProject, resolveStack } from './stack.mjs';
 
 // Deterministic facts about a repository. The model verifies every signal before it
 // becomes a finding; nothing here is a finding on its own.
@@ -205,11 +206,11 @@ function countLines(text) {
   return text.endsWith('\n') ? n - 1 : n;
 }
 
-function describe(root, rel, cfg, { includeTooling }) {
+function describe(root, rel, cfg, { includeTooling, stack = {} }) {
   const abs = path.join(root, rel);
   const bytes = fs.statSync(abs).size;
   const isTest = TEST_PATTERNS.some((re) => re.test(rel));
-  const r = rulesFor(rel, cfg);
+  const r = rulesFor(rel, cfg, { stack });
   const ext = path.posix.extname(rel).toLowerCase();
   const language = r.language ?? EXT_LANG[ext] ?? null;
   const base = { path: rel, bytes, language, ruleFiles: r.ruleFiles, isTest, isCode: Boolean(language && !NON_CODE.has(language)) };
@@ -389,8 +390,11 @@ export function scanRepo(root, cfg, { scope = '', maxFiles = 40, useGit = true, 
   const paths = allPaths.filter((p) => p.startsWith(prefix));
   const isGit = listing.source === 'git';
   const changes = isGit ? churn(absRoot) : new Map();
+  // Frameworks (Angular) from the root and, for a sub-folder scope, from that folder too.
+  const detected = { ...detectFromProject(absRoot), ...(prefix ? detectFromProject(path.join(absRoot, prefix)) : {}) };
+  const stack = resolveStack(detected, cfg.frameworks);
 
-  const { files, todoFiles, secretCandidates, secretTotal } = scanContents(absRoot, paths, cfg, { includeTooling });
+  const { files, todoFiles, secretCandidates, secretTotal } = scanContents(absRoot, paths, cfg, { includeTooling, stack });
   const { languages, skippedByReason } = tally(files);
   const signals = buildSignals({ paths, allPaths, files, todoFiles, secretCandidates, secretTotal, changes, prefix, isGit });
   const reviewable = files.filter((f) => !f.skipped);
@@ -401,6 +405,7 @@ export function scanRepo(root, cfg, { scope = '', maxFiles = 40, useGit = true, 
     scope: prefix.replace(/\/$/, ''),
     scannedAt: now.toISOString(),
     fileSource: listing.source,
+    stack,
     git: isGit ? gitInfo(absRoot) : null,
     totals: {
       files: files.length,

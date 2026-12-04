@@ -4,11 +4,12 @@ import { rulesFor } from './languages.mjs';
 import { triageFile } from './triage.mjs';
 
 // Turns parsed diff files into reviewable files: language, rule files and commentable lines.
-export function buildMr(raw, cfg) {
+// `stack` (see stack.mjs) switches framework languages such as angular on.
+export function buildMr(raw, cfg, { stack = {} } = {}) {
   const files = raw.files.map((f) => {
     const base = { path: f.path, oldPath: f.oldPath ?? undefined, changeType: f.changeType, patch: f.patch ?? null };
     if (f.changeType === 'deleted') return { ...base, language: null, ruleFiles: [], skipped: { reason: 'deleted' } };
-    const r = rulesFor(f.path, cfg);
+    const r = rulesFor(f.path, cfg, { stack });
     if (r.skipped) return { ...base, language: null, ruleFiles: [], skipped: r.skipped };
     if (!f.patch) return { ...base, language: r.language, ruleFiles: r.ruleFiles, skipped: { reason: 'no-patch (binary or too large)' } };
     const { validLines, hunks } = parsePatch(f.patch);
@@ -19,7 +20,7 @@ export function buildMr(raw, cfg) {
     if (t.skipped) return { ...base, language: r.language, ruleFiles: r.ruleFiles, skipped: t.skipped };
     return { ...base, language: r.language, ruleFiles: r.ruleFiles, validLines, hunks, risk: t.risk, score: t.score };
   });
-  return { ...raw, files };
+  return { ...raw, stack, files };
 }
 
 const DIFF_GIT = 'diff --git ';

@@ -106,7 +106,7 @@ test('rules prints packs with rule counts and exits 1 on rule-file problems', (t
   assert.equal(ok.status, 0, ok.stderr);
   assert.equal(ok.json.projectConfig, null);
   assert.deepEqual(ok.json.problems, []);
-  assert.equal(ok.json.packs.find((x) => x.name === 'owasp').activeRules, 8);
+  assert.equal(ok.json.packs.find((x) => x.name === 'owasp').activeRules, 9);
 
   fs.mkdirSync(path.join(dir, 'r'));
   fs.writeFileSync(path.join(dir, 'r', 'general.md'), '---\nlanguage: general\nprefix: ACME\n---\n\n### ACME-001 — No fields\n');

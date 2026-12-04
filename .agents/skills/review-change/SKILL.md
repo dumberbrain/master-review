@@ -44,15 +44,18 @@ part that answers it.
 
 ## Steps
 
-1. **Parse** — `HELPER parse "<DIFF>" --out .review-change/mr.json --platform <github|gitlab> --title "<short title>"`
+1. **Parse** — `HELPER parse "<DIFF>" --out .review-change/mr.json --project "<PROJECT>" --platform <github|gitlab> --title "<short title>"`
+   (`--project` lets the helper read the framework and its version, e.g. Angular from
+   `package.json` and the lockfile, so only rules that fit that version are indexed)
    - Exit 1: not a git diff (needs `diff --git a/... b/...` headers). Show the message, ask
      for the full `.diff` output, write no report, and stop.
    - Rule config: the helper uses `./review.config.json` (current working directory) when it
      exists. If the user names another config file, add `--config "<file>"`.
    - Exit 1 naming a config or rule file: show the message and stop; the user must fix it.
    - Stdout gives `rules.index` (the rule index file), `batches` (patch files, riskiest
-     first), `risk` (tags per file) and `skippedFiles` (already triaged out: never review
-     them). **Do not read `mr.json`**; the batches contain the patches.
+     first), `risk` (tags per file), `stack` (frameworks and versions), `size` and
+     `skippedFiles` (already triaged out: never review them). **Do not read `mr.json`**; the
+     batches contain the patches. `size.large`: tell the user and read batches riskiest first.
 
 2. **Project context** — `CONTEXT .review-change/mr.json --project "<PROJECT>" --out .review-change/project.json`
    The JSON has `structure` (folders with file counts), `context` (README, CI, config and
@@ -73,9 +76,10 @@ part that answers it.
    present: they state the project's own conventions.
 
 4. **Read the rule index** — read `rules.index` once. One line per active rule:
-   `ID severity · title — look-for`, grouped by rule file and language; overrides are
-   already applied. A file may cite only rules from sections whose language is in its
-   `rules:` list. Before citing a rule whose `why`/`fix` you cannot state precisely, run
+   `ID severity · title — look-for — not: …`, grouped by rule file and language; overrides and
+   version gates are already applied. `not:` is what is never a finding for that rule. Keep to
+   the project's architecture and version: never suggest an API it does not have. A file may
+   cite only rules from sections whose language is in its `rules:` list. Before citing a rule whose `why`/`fix` you cannot state precisely, run
    `HELPER rule <ID> [ID…]` — only for rules you will cite.
 
 5. **Review with the project** — read each `batches[].file` in order. Each file starts with
@@ -97,6 +101,10 @@ part that answers it.
    - **Security** — follow the input from the changed handler to where it is used, and check
      the authorization and validation the rest of the project applies (see the security
      rules in `owasp/general.md`).
+   - **Removed safeguards** — where `risk` has `removed-guard`, check whether a validator,
+     guard, cleanup, error handler or null check was dropped (`GEN-021`). Grep the project
+     first: a check that moved to a guard, interceptor, middleware or shared validator is not
+     a finding.
 
    For each issue:
    - Report only problems **introduced or made worse by this diff**. Old problems in unchanged
@@ -113,13 +121,18 @@ part that answers it.
    - Add `suggestion` only when it is a drop-in replacement for exactly lines
      `startLine..line` (or `line`) of the new file. Keep the file's indentation. If the fix is
      not a direct replacement, omit `suggestion` or set `"dropIn": false`.
+   - Add `"verify": "<what to check>"` when the finding depends on something you could not
+     read (server code outside the project, bundle size, contrast); it is listed under
+     "Requires verification".
    - Do not report the same problem twice; for a repeated pattern report the first occurrence
      and mention the others in its body.
    - Severity: use the rule's default unless the concrete case is clearly more or less serious.
 
 6. **Verify, then write findings** — for each candidate, re-read its lines (and the project
    evidence) and ask: is it really wrong here, not just possibly? would a senior reviewer on
-   this team leave this comment? Drop it if not. Set `confidence`: `high` — certain from the
+   this team leave this comment? Can you name the exact line, the wrong outcome and the
+   smallest fix? Drop it if not, and drop taste, cosmetic renames and blanket "extract a
+   constant". Set `confidence`: `high` — certain from the
    code you read; `medium` — very likely, depends on code you did not read; `low` — a guess
    (the helper drops these). Save a JSON array to `.review-change/findings.json`:
 

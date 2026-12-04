@@ -6,7 +6,8 @@
     "java": { "extensions": [".java"] },
     "typescript": { "extensions": [".ts", ".mts", ".cts", ".tsx"] },
     "javascript": { "extensions": [".js", ".mjs", ".cjs", ".jsx"] },
-    "react": { "extensions": [".jsx", ".tsx"] }
+    "react": { "extensions": [".jsx", ".tsx"] },
+    "angular": { "extensions": [".ts", ".html"], "framework": "angular" }
   },
   "packs": {
     "refactoring-guru": {
@@ -42,6 +43,11 @@
     "react-docs": {
       "title": "React documentation: You Might Not Need an Effect",
       "url": "https://react.dev/learn/you-might-not-need-an-effect",
+      "enabled": true
+    },
+    "angular": {
+      "title": "Angular documentation: reactivity, change detection, HTTP, security, templates (applies only to Angular projects)",
+      "url": "https://angular.dev",
       "enabled": true
     }
   },

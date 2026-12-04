@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { codeAt, hunkOf, normalizeCode } from './diff.mjs';
 import { CliError, EXIT } from './errors.mjs';
 import { SEVERITIES } from './rules.mjs';
+import { describeStack, parseSince, sinceAllows } from './stack.mjs';
 
 export const CONFIDENCES = ['high', 'medium', 'low'];
 // Precision first: at most this many `suggestion`-severity findings reach the report.
@@ -56,7 +57,7 @@ export function checkAnchor(file, startLine, line) {
   return { ok: true, code: codeAt(file.patch, startLine, line) };
 }
 
-function checkOne(raw, files, rules) {
+function checkOne(raw, files, rules, stack = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'finding must be an object' };
   const f = { ...raw, general: Boolean(raw.general) };
   for (const k of ['ruleId', 'title', 'body']) {
@@ -66,12 +67,19 @@ function checkOne(raw, files, rules) {
   if (!rule) return { error: `unknown ruleId ${f.ruleId}` };
   if (!rule.packEnabled) return { error: `rule ${f.ruleId} belongs to the disabled pack "${rule.pack}"` };
   if (rule.status !== 'active') return { error: `rule ${f.ruleId} is retired` };
+  if (!sinceAllows(rule.since, stack)) {
+    const s = parseSince(rule.since);
+    return { error: `rule ${f.ruleId} needs ${s.framework} >= ${s.version}; the project is ${describeStack({ [s.framework]: stack[s.framework] })}` };
+  }
   f.severity = f.severity ?? rule.severity;
   if (!SEVERITIES.includes(f.severity)) return { error: `invalid severity ${f.severity}` };
   f.confidence = f.confidence ?? 'medium';
   if (!CONFIDENCES.includes(f.confidence)) return { error: `invalid confidence ${f.confidence} (use ${CONFIDENCES.join(', ')})` };
   if (f.suggestion !== undefined && f.suggestion !== null && typeof f.suggestion !== 'string') {
     return { error: 'suggestion must be a string' };
+  }
+  if (f.verify !== undefined && f.verify !== null && (typeof f.verify !== 'string' || !f.verify.trim())) {
+    return { error: 'verify must be a non-empty string: what to check before posting' };
   }
 
   const file = typeof f.path === 'string' ? files.get(f.path) : undefined;
@@ -158,7 +166,7 @@ export function validateFindings(mr, findings, rules, { mode = 'file', now = new
   const invalid = [];
   const valid = [];
   findings.forEach((raw, index) => {
-    const r = checkOne(raw, files, rules);
+    const r = checkOne(raw, files, rules, mr.stack ?? {});
     if (r.error) invalid.push({ index, error: r.error });
     else valid.push(r.finding);
   });

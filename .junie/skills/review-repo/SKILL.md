@@ -57,8 +57,11 @@ the report itself, both in the current working directory.
    configured and deployed. Write this as a 3–6 sentence `overview` (plain Markdown).
 
 3. **Read the rule index** — read `rules.index` once: one line per active rule
-   (`ID severity · title — look-for`) of the `general` rule files plus those of the
-   `priority` files, grouped by rule file and language, overrides already applied. A file may
+   (`ID severity · title — look-for — not: …`) of the `general` rule files plus those of the
+   `priority` files, grouped by rule file and language, overrides and version gates already
+   applied (`stack` in the scan output names frameworks such as Angular and their version;
+   framework rules apply only when it is there). `not:` is what is never a finding for that
+   rule. Never suggest an API the project's version does not have. A file may
    only cite rules from the rule files in its own `ruleFiles`; a repository-wide finding only
    rules from `general` files. Before citing a rule whose `why`/`fix` you cannot state
    precisely, run `HELPER rule <ID> [ID…]` — only for rules you will cite. The language rules

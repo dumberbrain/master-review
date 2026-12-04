@@ -14,6 +14,7 @@ OWASP, patterns.dev, your team's own guidelines, …). A config decides which pa
 - [Editing, adding and retiring a built-in rule](#editing-adding-and-retiring-a-built-in-rule)
 - [Adding a built-in pack](#adding-a-built-in-pack)
 - [Adding a language](#adding-a-language)
+- [Framework rules and version gates](#framework-rules-and-version-gates)
 - [Skipping files](#skipping-files)
 - [Checking a config: the `rules` command](#checking-a-config-the-rules-command)
 
@@ -25,17 +26,18 @@ every file). The built-in packs live in `.claude/skills/review-diff/rules/packs/
 | Pack | Resource | Files | Rules |
 |-|-|-|-|
 | `refactoring-guru` | [Refactoring.Guru](https://refactoring.guru), [SourceMaking](https://sourcemaking.com): code smells, refactorings, design patterns, anti-patterns | general, csharp, go, java, javascript, typescript | 53 |
-| `owasp` | [OWASP Cheat Sheets](https://cheatsheetseries.owasp.org), CWE: security | general | 8 |
+| `owasp` | [OWASP Cheat Sheets](https://cheatsheetseries.owasp.org), CWE: security | general | 9 |
 | `dotnet-practices` | MCP Market .NET C# expert skill, D. Gallivan's C# code smells | csharp | 15 |
 | `go-review-comments` | [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments) | go | 11 |
 | `patterns-dev` | [patterns.dev](https://www.patterns.dev) | javascript, typescript, react | 20 |
 | `bulletproof-react` | [Bulletproof React](https://github.com/alan2207/bulletproof-react) | javascript, typescript, react | 11 |
 | `react-docs` | [React docs: You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) | react | 4 |
+| `angular` | [Angular docs](https://angular.dev), with ideas from the yogndrr and creativecodersteam Angular review skills: reactivity, change detection, HTTP, security, templates | angular (Angular projects only) | 24 |
 | `repo` (review-repo only) | repository-level rules: secrets, tests, CI, dependencies, structure | general | 15 |
 
 A rule belongs to the pack of the **first** source in its `sources` line. Rule ids did not
 change when the packs were introduced, so `GEN-*` rules are spread over `refactoring-guru`
-(GEN-001…012) and `owasp` (GEN-013…020). Some security rules (GEN-009, GEN-010, JS-007,
+(GEN-001…012) and `owasp` (GEN-013…021). Some security rules (GEN-009, GEN-010, JS-007,
 JS-009) cite SourceMaking first and so sit in `refactoring-guru`.
 
 The files a reviewed file gets: every `general` file of every enabled pack, plus the files for
@@ -103,6 +105,7 @@ All keys are optional:
 | `packs.<new>` | adds a pack: `dir` (required, relative to the config file), `title`, `url`, `enabled` (default `true`) |
 | `rules.<RULE-ID>` | `severity` (`blocker`, `major`, `minor`, `suggestion`) changes the default; `status: "retired"` stops the rule from being cited; `status: "active"` re-activates a retired rule. The id must exist in some pack, enabled or not |
 | `languages.<name>.extensions` | adds a language, or replaces the extensions of an existing one |
+| `frameworks.<name>` | overrides framework detection (only `angular` today): `false` switches the framework's rules off, `true` switches them on with an unknown version, `17` or `"17"` pins the major version. See [Framework rules](#framework-rules-and-version-gates) |
 | `skip` | extra globs, added to the built-in skip list |
 
 Unknown keys, unknown rule ids, a missing pack folder or a rule id used twice stop the helper
@@ -186,6 +189,8 @@ public async Task SaveOrderAsync(Order o) { … }
 | `why` | the impact; reused in the comment. **Required** |
 | `fix` | what to do instead. **Required** |
 | `applies-to`, `sources` | optional context and links |
+| `not-a-finding` | optional: what must never be reported under this rule (valid patterns, safe variants). It is shown in the rule index, so the agent sees it while reviewing |
+| `since` | optional version gate: `<framework> <major>`, e.g. `angular 17`. The rule is left out when the project's version is known and lower, and `validate` rejects findings that cite it |
 | Example | optional fenced code with `bad` / `good` |
 
 `npm test` lints the built-in packs. The `rules` command lints all packs, including yours. Both
@@ -238,6 +243,25 @@ Example: Python, built in.
 
 A team can do the same without changing the skills by using `languages` in
 `review.config.json` and its own pack.
+
+## Framework rules and version gates
+
+A language can belong to a framework: `"angular": { "extensions": [".ts", ".html"], "framework": "angular" }`.
+Its rule files apply only when the project uses that framework, so a plain TypeScript project
+never gets Angular rules.
+
+The helpers detect the framework and its major version:
+
+| Skill | Source |
+|-|-|
+| review-diff | the diff: `angular.json`, an `@angular/core` line in a `package.json` hunk (gives the version), imports from `@angular/`, Angular decorators or template syntax. The version is often unknown |
+| review-change | the project folder (`parse --project`): `package.json`, then the lockfile for the installed version, plus `src/main.ts` / `app.config.ts` for standalone vs NgModule and zoneless |
+| review-repo | the repository root and the `--path` sub-folder, the same way |
+
+The result is `stack` in the helper output (e.g. `{ "angular": { "version": 17, "standalone": true } }`)
+and the `Stack:` line of the rule index. Rules with `since: angular 17` are left out for
+older versions and marked `(angular ≥17)` when the version is unknown. Set `frameworks` in
+`review.config.json` when detection is wrong.
 
 ## Skipping files
 

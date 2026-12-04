@@ -119,9 +119,10 @@ Details: [docs/overview.md](docs/overview.md#how-it-works).
 ## Rules
 
 Rules are Markdown files grouped into **packs**, one per resource: Refactoring.Guru, OWASP,
-.NET practices, Go Code Review Comments, patterns.dev, Bulletproof React, the React docs, and
-repository-level rules (`REPO`, review-repo only). Rule ids keep their language prefixes:
-`GEN`, `CS`, `GO`, `JAVA`, `JS`, `TS`, `REACT`.
+.NET practices, Go Code Review Comments, patterns.dev, Bulletproof React, the React docs, the
+Angular docs, and repository-level rules (`REPO`, review-repo only). Rule ids keep their
+language prefixes: `GEN`, `CS`, `GO`, `JAVA`, `JS`, `TS`, `REACT`, `NG`. Angular rules apply
+only to Angular projects, and rules for newer Angular APIs only from the version that has them.
 
 A `review.config.json` in your repository turns packs on or off, adds your team's own
 guidelines as a pack, and changes the severity of single rules or retires them, without
