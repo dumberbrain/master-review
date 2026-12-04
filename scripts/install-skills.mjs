@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { apply, planCopy, SOURCE } from './sync-skills.mjs';
+import { apply, INTERNAL, planCopy, SOURCE } from './sync-skills.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -31,7 +31,7 @@ export function availableSkills(root = ROOT) {
   const dir = path.join(root, SOURCE);
   return fs
     .readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'SKILL.md')))
+    .filter((e) => e.isDirectory() && !INTERNAL.includes(e.name) && fs.existsSync(path.join(dir, e.name, 'SKILL.md')))
     .map((e) => e.name)
     .sort((a, b) => a.localeCompare(b));
 }

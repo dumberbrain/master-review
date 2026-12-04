@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { availableSkills } from '../scripts/install-skills.mjs';
+import { INTERNAL } from '../scripts/sync-skills.mjs';
 import { ROOT } from './helpers.mjs';
 
 // Portability rules from docs/agents.md that can be checked mechanically.
@@ -18,7 +19,8 @@ function frontmatter(text) {
   );
 }
 
-for (const skill of availableSkills()) {
+// Internal (maintainer) skills follow the same portability rules as the shipped ones.
+for (const skill of [...availableSkills(), ...INTERNAL]) {
   test(`${skill}: SKILL.md follows the Agent Skills format`, () => {
     const text = fs.readFileSync(path.join(ROOT, '.claude/skills', skill, 'SKILL.md'), 'utf8');
     const fm = frontmatter(text);

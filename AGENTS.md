@@ -15,6 +15,7 @@ Three portable [Agent Skills](https://agentskills.io/specification) for code rev
   `bin/context.mjs`.
 - `review-repo` — reviews a whole repository (this one or another one by path) and writes
   `repo-review.md`.
+- `improve-review-skills` — **maintainer skill, this repository only** (listed in `INTERNAL` in `scripts/sync-skills.mjs`: not in the plugin, not installed, not exported): reads other review skills or guideline pages from links and proposes, then adds, rules for the packs. Work folder `.learn-review/` (git-ignored).
 
 Each skill is a folder with `SKILL.md` (instructions for the agent), `bin/` (a Node.js helper
 CLI), `lib/` (its modules) and `rules/` (the review rules). The agent does the judgement; the
@@ -40,6 +41,7 @@ helper does everything deterministic (parsing, line anchoring, validation, rende
 | `npm test` | all tests (`node:test`, Node >= 22 for the test runner) |
 | `npm run sync` | regenerate `.agents/skills/`, `.junie/skills/` and the shared copies |
 | `npm run sync:check` | report drift without writing |
+| `node .claude/skills/improve-review-skills/bin/learn.mjs check` | lint the rule packs and their registration (config, export `PACKS`, docs pack table and counts) |
 | `npm run bench -- <file.diff>` | how much text a review-diff run makes the agent read, vs. full rule files + raw JSON |
 | `npm run export -- --out <folder> --repo-url <public clone url>` | write the shareable copy without resource names (see `scripts/export-public.mjs`) |
 | `node scripts/install-skills.mjs --target <repo> [--agents claude,agents,junie]` | install the skills into another repository |
@@ -78,3 +80,4 @@ committing or pushing from a skill. Never write secret values into scans, findin
 Conventional Commits (`feat(review-repo): …`, `fix(review-diff): …`, `docs: …`, `test: …`).
 Do not commit review outputs (`review.md`, `repo-review*.md`, `.review-comment/`,
 `.review-change/`, `.review-repo/`).
+Do not commit the maintainer skill's work folder `.learn-review/` (downloaded third-party sources, used by improve-review-skills).

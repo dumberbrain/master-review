@@ -19,15 +19,25 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const SOURCE = '.claude/skills';
-export const MIRRORS = ['.agents/skills', '.junie/skills', 'plugins/master-review/skills'];
+export const PLUGIN_SKILLS = 'plugins/master-review/skills';
+export const MIRRORS = ['.agents/skills', '.junie/skills', PLUGIN_SKILLS];
+// Maintainer skills for this repository only: mirrored for the agents that work on it, but not
+// shipped in the plugin, installed into other repositories or exported.
+export const INTERNAL = ['improve-review-skills'];
 
 // Paths (files or folders) copied from one skill into another. Files that exist only in the
 // target (e.g. review-repo/rules/repo.md) are kept.
 const SHARED = [
   {
+    // The maintainer skill reads this repository's rule packs with the same parser and index.
+    from: 'review-diff',
+    to: 'improve-review-skills',
+    paths: ['lib/digest.mjs', 'lib/errors.mjs', 'lib/rules.mjs', 'lib/stack.mjs'],
+  },
+  {
     from: 'review-diff',
     to: 'review-repo',
-    paths: ['lib/digest.mjs', 'lib/errors.mjs', 'lib/languages.mjs', 'lib/rules.mjs', 'rules'],
+    paths: ['lib/digest.mjs', 'lib/errors.mjs', 'lib/languages.mjs', 'lib/rules.mjs', 'lib/stack.mjs', 'rules'],
   },
   {
     // review-change is review-diff plus project context: the whole diff helper is shared.
@@ -43,6 +53,7 @@ const SHARED = [
       'lib/merge-request.mjs',
       'lib/render.mjs',
       'lib/rules.mjs',
+      'lib/stack.mjs',
       'lib/triage.mjs',
       'rules',
     ],
@@ -109,6 +120,7 @@ export function planMirrors(root) {
   const skills = fs.readdirSync(src, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
   for (const mirror of MIRRORS) {
     for (const skill of skills) {
+      if (mirror === PLUGIN_SKILLS && INTERNAL.includes(skill)) continue;
       changes.push(...planCopy(path.join(root, SOURCE, skill), path.join(root, mirror, skill), { exact: true }));
     }
   }

@@ -25,6 +25,9 @@ test('the public copy names no resource, keeps every rule and is in sync', (t) =
   assert.deepEqual(fs.readdirSync(packsDir).sort(), Object.values(PACKS).map((p) => p.name).sort());
   assert.ok(!fs.existsSync(path.join(out, 'scripts/export-public.mjs')));
   assert.ok(!fs.existsSync(path.join(out, 'test/export-public.test.mjs')));
+  assert.ok(!fs.existsSync(path.join(out, '.claude/skills/improve-review-skills')), 'the maintainer skill stays private');
+  assert.ok(!fs.existsSync(path.join(out, 'test/improve-review-skills')));
+  assert.doesNotMatch(fs.readFileSync(path.join(out, 'AGENTS.md'), 'utf8'), /improve-review-skills/);
   assert.ok(!JSON.parse(fs.readFileSync(path.join(out, 'package.json'), 'utf8')).scripts.export);
 
   const config = JSON.parse(fs.readFileSync(path.join(packsDir, '..', 'config.json'), 'utf8'));

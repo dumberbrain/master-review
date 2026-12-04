@@ -9,8 +9,9 @@ How this repository is organized and how to change it safely. The same rules are
 .claude/skills/              ← SOURCE OF TRUTH (edit here)
   review-diff/
     SKILL.md                 steps the agent follows
-    bin/review.mjs           helper CLI: parse, lines, validate, render, rules
-    lib/                     diff parsing, findings validation, rendering, rules, languages
+    bin/review.mjs           helper CLI: parse, rule, lines, validate, render, rules
+    lib/                     diff parsing, triage, rule index and patch batches (digest), framework
+                             detection (stack), findings validation, rendering, rules, languages
     rules/config.json        languages, built-in packs, skip globs (shared with review-repo and review-change)
     rules/packs/<pack>/      rule files, one folder per resource (shared)
   review-change/
@@ -25,9 +26,14 @@ How this repository is organized and how to change it safely. The same rules are
     lib/scan.mjs             inventory and signals
     lib/repo-findings.mjs    findings validation
     lib/repo-render.mjs      report rendering
-    lib/{errors,languages,rules}.mjs   ← copied from review-diff
+    lib/{digest,errors,languages,rules,stack}.mjs   ← copied from review-diff
     rules/packs/repo/        REPO-* rules, the "repo" pack (own)
     rules/*                  ← copied from review-diff
+  improve-review-skills/     maintainer skill, this repository only (INTERNAL in sync-skills.mjs)
+    bin/learn.mjs            helper CLI: fetch, rules, check
+    lib/sources.mjs          download skills / pages as text (never scripts)
+    lib/maintain.mjs         repository rule index, next ids, pack registration check
+    lib/{digest,errors,rules,stack}.mjs   ← copied from review-diff
 .agents/skills/              ← generated mirror (Codex, Copilot, Gemini CLI, Cursor)
 .junie/skills/               ← generated mirror (Junie)
 .claude-plugin/marketplace.json  ← Claude Code marketplace (lists plugins/master-review)

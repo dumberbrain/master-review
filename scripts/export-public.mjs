@@ -31,23 +31,29 @@ export const PACKS = {
   'patterns-dev': { name: 'js-patterns', title: 'JavaScript and React patterns', heading: 'JavaScript patterns' },
   'bulletproof-react': { name: 'react-architecture', title: 'React architecture: structure, state, security', heading: 'React architecture' },
   'react-docs': { name: 'react-effects', title: 'React effects: state and effects without useEffect misuse', heading: 'React effects' },
+  angular: { name: 'angular', title: 'Angular: reactivity, change detection, HTTP, security, templates (Angular projects only)', heading: 'Angular' },
 };
 
 // Tracked files that never go into the copy: this script and its test (they name the
 // resources), the generated mirrors (re-created by `npm run sync` in the copy) and local
 // work data.
-const EXCLUDE = [/^scripts\/export-public\.mjs$/, /^test\/export-public\.test\.mjs$/, /^\.agents\//, /^\.junie\//, /^plugins\/[^/]+\/skills\//, /^diff\.txt$/];
+const EXCLUDE = [/^scripts\/export-public\.mjs$/, /^test\/export-public\.test\.mjs$/, /^\.agents\//, /^\.junie\//, /^plugins\/[^/]+\/skills\//, /^diff\.txt$/,
+  // The maintainer skill and its tests: it learns from named third-party sources.
+  /^\.claude\/skills\/improve-review-skills\//, /^test\/improve-review-skills\//];
 
 // Lines that document the export itself are dropped from the copy.
 const EXPORT_LINE = /export-public|npm run export/;
+// Doc lines about the maintainer skill, which the copy does not contain. Markdown only: code
+// (sync's INTERNAL list) keeps naming it, harmlessly.
+const MAINTAINER_DOC_LINE = /improve-review-skills|\.learn-review/;
 
 // Prose that names the resources. Each `find` must still be in the file (when the file is
 // exported), otherwise the export fails and this table needs updating.
 const DOC_EDITS = {
   'README.md': [
     {
-      find: 'one per resource: Refactoring.Guru, OWASP,\n.NET practices, Go Code Review Comments, patterns.dev, Bulletproof React, the React docs, and\nrepository-level rules',
-      replace: 'one per topic: design, security,\n.NET practices, Go style, JavaScript patterns, React architecture, React effects, and\nrepository-level rules',
+      find: 'one per resource: Refactoring.Guru, OWASP,\n.NET practices, Go Code Review Comments, patterns.dev, Bulletproof React, the React docs, the\nAngular docs, and repository-level rules',
+      replace: 'one per topic: design, security,\n.NET practices, Go style, JavaScript patterns, React architecture, React effects, the\nAngular rules, and repository-level rules',
     },
   ],
   'docs/rules.md': [
@@ -58,7 +64,7 @@ const DOC_EDITS = {
     {
       find: /A rule belongs to the pack of the \*\*first\*\* source[\s\S]*?sit in `refactoring-guru`\.\n/,
       replace:
-        'Rule ids did not change when the packs were introduced, so `GEN-*` rules are spread over\n`refactoring-guru` (GEN-001…012) and `owasp` (GEN-013…020). Some security rules (GEN-009,\nGEN-010, JS-007, JS-009) sit in `refactoring-guru`.\n',
+        'Rule ids did not change when the packs were introduced, so `GEN-*` rules are spread over\n`refactoring-guru` (GEN-001…012) and `owasp` (GEN-013…021). Some security rules (GEN-009,\nGEN-010, JS-007, JS-009) sit in `refactoring-guru`.\n',
     },
   ],
   'docs/overview.md': [],
@@ -68,7 +74,7 @@ const LEAKS = [
   /owasp/i, /refactoring[ .-]?guru/i, /source ?making/i, /patterns[.-]dev/i, /bulletproof/i, /gallivan/i,
   /mcp ?market/i, /code ?review ?comments/i, /go\.dev/i, /react\.dev/i, /react-docs/i, /dotnet-practices/i,
   /go-review-comments/i, /alan2207/i, /\bcwe\b/i, /you might not need/i, /martinfowler/i, /12factor/i,
-  /follow the source links/i,
+  /follow the source links/i, /angular\.dev/i, /yogndrr/i, /creativecoders/i,
 ];
 // Checked only in rule files: the docs describe `sources` as an optional field for a team's own packs.
 const RULE_FILE_LEAKS = [/\*\*sources\*\*:/, /https?:\/\//];
@@ -156,7 +162,8 @@ function transformLf(rel, text, configPacks) {
     for (const [k, v] of Object.entries(pkg.scripts ?? {})) if (EXPORT_LINE.test(v)) delete pkg.scripts[k];
     out = `${JSON.stringify(pkg, null, 2)}\n`;
   } else {
-    out = out.split('\n').filter((line) => !EXPORT_LINE.test(line)).join('\n');
+    const md = rel.endsWith('.md');
+    out = out.split('\n').filter((line) => !EXPORT_LINE.test(line) && !(md && MAINTAINER_DOC_LINE.test(line))).join('\n');
   }
   return out;
 }
