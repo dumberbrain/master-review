@@ -10,6 +10,8 @@
     "sync": "node scripts/sync-skills.mjs",
     "sync:check": "node scripts/sync-skills.mjs --check",
     "bench": "node scripts/bench.mjs",
-    "export": "node scripts/export-public.mjs"
+    "export": "node scripts/export-public.mjs",
+    "brutal": "node scripts/sync-brutal.mjs",
+    "brutal:check": "node scripts/sync-brutal.mjs --check"
   }
 }

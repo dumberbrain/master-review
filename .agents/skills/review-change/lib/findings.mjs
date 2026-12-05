@@ -131,6 +131,22 @@ export function sortFindings(mr, findings) {
   );
 }
 
+// The merge verdict follows the worst kept finding, anchored or not: a general note about a
+// missing auth check blocks a merge as much as an anchored one.
+export const VERDICTS = Object.freeze({
+  blocker: { code: 'BLOCK', label: 'BLOCK — do not merge' },
+  major: { code: 'REQUEST_CHANGES', label: 'REQUEST CHANGES' },
+  minor: { code: 'APPROVE_WITH_FIXES', label: 'APPROVE AFTER FIXES' },
+  none: { code: 'APPROVE', label: 'APPROVE' },
+});
+
+export function verdictOf(findings) {
+  for (const s of ['blocker', 'major', 'minor']) {
+    if (findings.some((f) => f.severity === s)) return { ...VERDICTS[s], worst: s };
+  }
+  return { ...VERDICTS.none, worst: null };
+}
+
 export function summarize(mr, findings) {
   const filesSkipped = mr.files.filter((f) => f.skipped).map((f) => ({ path: f.path, reason: f.skipped.reason }));
   const bySeverity = Object.fromEntries(SEVERITIES.map((s) => [s, 0]));
@@ -143,6 +159,7 @@ export function summarize(mr, findings) {
     filesSkipped,
     bySeverity,
     byStatus,
+    verdict: verdictOf(findings),
   };
 }
 

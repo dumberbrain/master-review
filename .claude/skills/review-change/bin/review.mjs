@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { collectDiff, collectPr } from '../lib/collect.mjs';
 import { CliError, EXIT } from '../lib/errors.mjs';
 import { validateFindings } from '../lib/findings.mjs';
 import { patchBatches, ruleDetails, ruleIndex } from '../lib/digest.mjs';
@@ -15,8 +16,13 @@ const LARGE = { addedLines: 2000, files: 50 };
 
 const USAGE = `usage: review.mjs <command> [args]
 
+  collect --out <file.diff> [--repo <dir>] [--staged | --base <ref|auto> | --pr <number|url>]
+      writes a git diff of the repository as UTF-8 (no shell redirection, safe on Windows):
+      default = uncommitted changes (git diff HEAD), or <default-branch>...HEAD when the
+      working tree is clean; --staged = staged only; --base = <ref>...HEAD;
+      --pr = a GitHub pull request through the gh CLI
   parse <file.diff> --out <mr.json> [--platform github|gitlab] [--title <text>] [--config <file>]
-        [--project <dir>] [--batch-chars <n>]
+        [--project <dir>] [--batch-chars <n>] [--source <text>]
       also writes rules.md (rule index) and patches/NN.md (numbered patches, riskiest first)
       next to <mr.json>; --project reads the framework version from that folder
   rule <RULE-ID> [RULE-ID...] [--config <file>]
@@ -27,14 +33,14 @@ const USAGE = `usage: review.mjs <command> [args]
 
 --config: the project's rule config; default ./review.config.json when it exists.
 
-exit codes: 0 ok, 1 invalid input`;
+exit codes: 0 ok, 1 invalid input (collect: also not a git repo, or nothing to review)`;
 
 function parseArgs(argv) {
   const positional = [];
   const flags = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--help') flags.help = true;
+    if (a === '--help' || a === '--staged') flags[a.slice(2)] = true;
     else if (a.startsWith('--')) flags[a.slice(2)] = argv[++i];
     else positional.push(a);
   }
@@ -75,6 +81,16 @@ function ranges(lines) {
 }
 
 const commands = {
+  collect({ flags }) {
+    const out = need(flags.out, '--out <file.diff>');
+    const repo = path.resolve(flags.repo ?? '.');
+    if (flags.pr !== undefined && (flags.staged || flags.base)) throw new CliError('--pr cannot be combined with --staged or --base', EXIT.INPUT);
+    const { diff, source } = flags.pr !== undefined ? collectPr(repo, flags.pr) : collectDiff(repo, { staged: Boolean(flags.staged), base: flags.base });
+    if (!diff.trim()) throw new CliError(`nothing to review: ${source} is empty (untracked files are not included: git add them first)`, EXIT.INPUT);
+    writeFile(out, diff);
+    print({ written: path.resolve(out), source, files: (diff.match(/^diff --git /gm) ?? []).length });
+  },
+
   parse({ positional, flags }) {
     const diffPath = need(positional[0], '<file.diff>');
     const out = need(flags.out, '--out <mr.json>');
@@ -89,11 +105,11 @@ const commands = {
     if (flags.project !== undefined && !(fs.existsSync(flags.project) && fs.statSync(flags.project).isDirectory())) {
       throw new CliError(`--project is not a directory: ${flags.project}`, EXIT.INPUT);
     }
-    // The project folder (review-change) knows the framework and its version far better than
+    // The project folder knows the framework and its version far better than
     // the hunks do; the diff is the fallback. The config's `frameworks` overrides both.
     const detected = { ...detectFromDiff(raw.files), ...(flags.project ? detectFromProject(path.resolve(flags.project)) : {}) };
     const stack = resolveStack(detected, ruleSet.frameworks);
-    const mr = { ...buildMr(raw, ruleSet, { stack }), ruleConfig: ruleSet.projectConfig };
+    const mr = { ...buildMr(raw, ruleSet, { stack }), ruleConfig: ruleSet.projectConfig, ...(flags.source ? { source: flags.source } : {}) };
     writeFile(out, JSON.stringify(mr, null, 2));
     const reviewable = mr.files.filter((f) => !f.skipped);
     const work = path.dirname(out);
@@ -160,6 +176,7 @@ const commands = {
       general: report.findings.filter((f) => f.general).length,
       unmapped: report.findings.filter((f) => f.status === 'unmapped').map((f) => ({ path: f.path, line: f.line, ruleId: f.ruleId, error: f.error })),
       dropped: report.dropped.map((f) => ({ path: f.path, line: f.line, ruleId: f.ruleId, reason: f.dropReason })),
+      verdict: report.summary.verdict.code,
       invalid,
     };
     print(counts);

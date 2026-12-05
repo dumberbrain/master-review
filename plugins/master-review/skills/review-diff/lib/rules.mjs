@@ -226,7 +226,7 @@ function applyOverrides(byId, overrides, where) {
 
 /**
  * Loads the skill's rule config (`rules/config.json`), adds `extraPacks` (packs a single skill
- * ships, e.g. review-repo's "repo"), then applies the project config: packs switched on/off or
+ * ships, e.g. the repository review's "repo" pack), then applies the project config: packs switched on/off or
  * added, languages added, skip globs appended, and rule severity/status overrides.
  *
  * Every pack is parsed (disabled ones too) so rule ids stay unique and overrides can name any

@@ -45,6 +45,7 @@ const SHARED = [
     to: 'review-change',
     paths: [
       'bin/review.mjs',
+      'lib/collect.mjs',
       'lib/diff.mjs',
       'lib/digest.mjs',
       'lib/errors.mjs',

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { SEVERITIES } from './rules.mjs';
+import { verdictOf } from './findings.mjs';
 import { describeStack } from './stack.mjs';
 
 const FENCE_LANG = {
@@ -99,13 +100,16 @@ export function renderReview(report) {
   const shown = shownFindings(report);
   const anchored = shown.filter((f) => !f.general && f.status !== 'unmapped');
   const notes = shown.filter((f) => f.general || f.status === 'unmapped');
+  const verdict = s.verdict ?? verdictOf(report.findings);
 
   const out = [
     `# Code Review — ${mr.title || mr.url}`,
     '',
+    `> **Verdict: ${verdict.label}**${verdict.worst ? ` — worst finding: ${verdict.worst}` : ' — nothing worth blocking on'}`,
+    '',
     '| | |',
     '|-|-|',
-    `| Source | pasted diff (\`${mr.url.replace(/^file:/, '')}\`) |`,
+    `| Source | ${mr.source ? `${mr.source} ` : 'pasted diff '}(\`${mr.url.replace(/^file:/, '')}\`) |`,
     `| Platform | ${platformLabel(mr)} |`,
     `| Reviewed at | ${report.reviewedAt} |`,
     ...(mr.stack && Object.keys(mr.stack).length ? [`| Stack | ${describeStack(mr.stack)} |`] : []),
@@ -134,7 +138,8 @@ export function renderReview(report) {
 
   out.push('## Findings', '');
   if (anchored.length === 0) {
-    out.push(report.mode === 'post' && report.findings.length ? 'All anchored findings were posted.' : 'No actionable findings.', '');
+    const none = report.findings.length ? 'No line-anchored findings; see the notes below.' : 'No actionable findings.';
+    out.push(report.mode === 'post' && report.findings.length ? 'All anchored findings were posted.' : none, '');
     if (report.findings.length === 0 && s.reviewedFiles?.length) {
       out.push('Reviewed files:', '', ...s.reviewedFiles.map((p) => `- \`${p}\``), '');
     }

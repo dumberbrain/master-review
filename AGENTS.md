@@ -44,6 +44,7 @@ helper does everything deterministic (parsing, line anchoring, validation, rende
 | `node .claude/skills/improve-review-skills/bin/learn.mjs check` | lint the rule packs and their registration (config, export `PACKS`, docs pack table and counts) |
 | `npm run bench -- <file.diff>` | how much text a review-diff run makes the agent read, vs. full rule files + raw JSON |
 | `npm run export -- --out <folder> --repo-url <public clone url>` | write the shareable copy without resource names (see `scripts/export-public.mjs`) |
+| `npm run brutal [-- --target <dir>] [-- --check]` | update the separate `brutal-code-review` repository (default `../brutal-code-review`) from review-change: helper code, renamed rule packs and tests; runs its `npm test`, never commits (see `scripts/sync-brutal.mjs`) |
 | `node scripts/install-skills.mjs --target <repo> [--agents claude,agents,junie]` | install the skills into another repository |
 
 ## Code rules

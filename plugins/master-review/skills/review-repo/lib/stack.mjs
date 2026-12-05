@@ -17,7 +17,7 @@ function major(spec) {
 }
 
 /**
- * From the diff alone (review-diff): Angular when angular.json is touched, a package.json hunk
+ * From the diff alone: Angular when angular.json is touched, a package.json hunk
  * names @angular/core (its version is read from there), or a patch imports from @angular/ or
  * uses Angular decorators / template syntax. The version stays null unless a hunk shows it.
  */
@@ -70,7 +70,7 @@ function lockedAngularMajor(root) {
 }
 
 /**
- * From the project folder (review-change, review-repo): the @angular/core version (lockfile
+ * From the project folder (parse --project, repository reviews): the @angular/core version (lockfile
  * first, else the package.json range) and architecture signals read from a few known files,
  * without walking the tree.
  */

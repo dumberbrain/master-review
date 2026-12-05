@@ -37,12 +37,14 @@ export const PACKS = {
 // Tracked files that never go into the copy: this script and its test (they name the
 // resources), the generated mirrors (re-created by `npm run sync` in the copy) and local
 // work data.
-const EXCLUDE = [/^scripts\/export-public\.mjs$/, /^test\/export-public\.test\.mjs$/, /^\.agents\//, /^\.junie\//, /^plugins\/[^/]+\/skills\//, /^diff\.txt$/,
+const EXCLUDE = [/^scripts\/export-public\.mjs$/, /^test\/export-public\.test\.mjs$/,
+  // The brutal-code-review sync names the resources too, and that repository is separate.
+  /^scripts\/sync-brutal\.mjs$/, /^test\/sync-brutal\.test\.mjs$/,/^\.agents\//, /^\.junie\//, /^plugins\/[^/]+\/skills\//, /^diff\.txt$/,
   // The maintainer skill and its tests: it learns from named third-party sources.
   /^\.claude\/skills\/improve-review-skills\//, /^test\/improve-review-skills\//];
 
-// Lines that document the export itself are dropped from the copy.
-const EXPORT_LINE = /export-public|npm run export/;
+// Lines that document the export itself (and the brutal-code-review sync) are dropped from the copy.
+const EXPORT_LINE = /export-public|npm run export|sync-brutal|npm run brutal/;
 // Doc lines about the maintainer skill, which the copy does not contain. Markdown only: code
 // (sync's INTERNAL list) keeps naming it, harmlessly.
 const MAINTAINER_DOC_LINE = /improve-review-skills|\.learn-review/;
@@ -70,7 +72,7 @@ const DOC_EDITS = {
   'docs/overview.md': [],
 };
 
-const LEAKS = [
+export const LEAKS = [
   /owasp/i, /refactoring[ .-]?guru/i, /source ?making/i, /patterns[.-]dev/i, /bulletproof/i, /gallivan/i,
   /mcp ?market/i, /code ?review ?comments/i, /go\.dev/i, /react\.dev/i, /react-docs/i, /dotnet-practices/i,
   /go-review-comments/i, /alan2207/i, /\bcwe\b/i, /you might not need/i, /martinfowler/i, /12factor/i,

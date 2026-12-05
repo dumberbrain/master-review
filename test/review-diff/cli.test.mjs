@@ -41,11 +41,13 @@ test('parse → validate → render writes review.md', (t) => {
   const validate = runNode(CLI, ['validate', p('mr.json'), p('findings.json'), '--out', p('review.json')]);
   assert.equal(validate.status, 0, validate.stdout);
   assert.equal(validate.json.pending, 1);
+  assert.equal(validate.json.verdict, 'APPROVE_WITH_FIXES');
 
   const render = runNode(CLI, ['render', p('review.json'), '--out', p('review.md')]);
   assert.equal(render.status, 0, render.stderr);
   const md = fs.readFileSync(p('review.md'), 'utf8');
   assert.match(md, /^# Code Review — Demo/);
+  assert.ok(md.includes('> **Verdict: APPROVE AFTER FIXES** — worst finding: minor'), md);
   assert.match(md, /\| Platform \| GitLab \|/);
   assert.match(md, /JS-001 — Loose equality · line 2/);
   assert.match(md, /```suggestion:-0\+0\nif \(a === 1\) run\(\);\n```/);
