@@ -119,6 +119,22 @@ The report's **Coverage** section shows the number of files read, the files read
 high-priority files that were not read. Anything outside that list was covered only by the
 scan signals.
 
+The agent must read every high-priority file in full. It may not skip files because the code
+read so far looks good, and searching the repository with Grep does not count as reading a file.
+The only allowed reason to stop early is a session limit (context or tools), and the agent must
+say so. `validate` prints the unread priority files (`notReviewed`), so the agent sees them before
+rendering.
+
+### Next round
+
+When files are still left, the report ends with **Continue the review**. Two kinds of files can be
+left: high-priority files that were not read, and code files ranked below the priority list
+(`priorityRemaining` in the scan). Ask the agent to continue ("continue the review", "next
+round"). It keeps `.review-repo/findings.json` and reads the unread priority files first. If none
+are left, it scans again with `--max-files` raised by 40 and reads the next files in the ranking.
+Then it adds the new findings and renders the same report again. The ranking does not change
+between scans, so earlier findings stay valid.
+
 ## Reading repo-review.md
 
 | Section | Content |
@@ -128,7 +144,7 @@ scan signals.
 | Summary | counts per severity and the top five issues (blocker and major first), with links |
 | Repository-level findings | problems about the repository as a whole (`"general": true`) |
 | Findings by file | grouped by file, worst file first; each with a link to the line, explanation, code snippet, "Also here" links and an optional suggested fix |
-| Coverage | files reviewed, and high-priority files not reviewed |
+| Coverage | files reviewed, high-priority files not reviewed, and — when files are left — what a next round would read |
 | Scan facts | languages, test counts, CI, README and `.gitignore`, manifests and lockfiles, skipped files |
 
 Links are relative to the report, so they open the file at the line in VS Code, JetBrains IDEs
@@ -164,7 +180,7 @@ input.
 |-|-|
 | `scan --out <scan.json> [--root <dir>] [--path <subdir>] [--max-files <n>] [--no-git] [--include-tooling] [--config <file>]` | inventory + signals + priority + rule set. stdout omits the per-file list; `scan.json` has it. Also writes `rules.md` next to `scan.json`: a rule index with one line per active rule (id, severity, title, `look-for`) of the general rule files and those of the priority files |
 | `rule <RULE-ID> [RULE-ID...] [--config <file>]` | print the full `why`, `fix`, `appliesTo` and example of the named rules; exit 1 if an id is unknown |
-| `validate <scan.json> <findings.json> --out <review.json> [--config <file>]` | check findings and capture snippets; writes nothing if any finding is invalid. Uses the config recorded by `scan` unless `--config` is given |
+| `validate <scan.json> <findings.json> --out <review.json> [--config <file>]` | check findings and capture snippets; writes nothing if any finding is invalid. Uses the config recorded by `scan` unless `--config` is given. stdout lists `notReviewed` (priority files not read) and `beyondPriority` (code files below the priority list) |
 | `render <review.json> --out <repo-review.md>` | write the report; links are relative to the output file |
 | `rules [--config <file>]` | print the effective rule config, including the `repo` pack, and lint problems; exit 1 on problems |
 
@@ -209,7 +225,7 @@ Findings file (`findings.json`):
 | The skill's own files show up in the review | they are skipped by default (`**/skills/review-repo/**`, `**/skills/review-diff/**`, `**/skills/review-change/**`). If they still appear, the skill is installed in an unusual folder |
 | `not a directory` when reviewing another repository | the path is wrong. Use an absolute path, or one relative to the current working directory |
 | The agent asks to approve reading files outside the working directory | expected in Claude Code when the reviewed repository is elsewhere. Allow read access to that folder |
-| Few files reviewed | expected on large repositories. Pass a sub-folder, or raise `--max-files` |
+| Few files reviewed | on large repositories, pass a sub-folder or raise `--max-files`. If high-priority files are listed as not reviewed, ask the agent to continue the review (see "Next round") |
 | Many secret candidates in docs or tests | the agent should verify and drop them. Check the findings, not the scan |
 | "rule … does not apply to …" | the agent cited a rule for another language. It has to pick a rule that fits the file |
 | "line … is past the end of …" | the line number was wrong. The agent must re-read the file, not guess |

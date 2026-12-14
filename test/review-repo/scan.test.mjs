@@ -70,6 +70,18 @@ test('scan priority puts entrypoints first and limits to maxFiles; context lists
   assert.ok(scan.context.includes('package.json'));
 });
 
+test('scan priorityRemaining counts the code files below the priority list, for a next round', (t) => {
+  const root = fixtureRepo(t);
+  const all = scanRepo(root, RULES, { useGit: false });
+  const codeFiles = all.priority.length + all.priorityRemaining;
+  assert.ok(codeFiles > 1, 'fixture has several code files');
+  const first = scanRepo(root, RULES, { useGit: false, maxFiles: 1 });
+  assert.equal(first.priorityRemaining, codeFiles - 1);
+  const next = scanRepo(root, RULES, { useGit: false, maxFiles: codeFiles });
+  assert.equal(next.priorityRemaining, 0);
+  assert.equal(next.priority[0].path, first.priority[0].path, 'a larger --max-files keeps the ranking');
+});
+
 test('scan --path limits the inventory to a sub-folder', (t) => {
   const scan = scanRepo(fixtureRepo(t), RULES, { useGit: false, scope: './src/' });
   assert.equal(scan.scope, 'src');

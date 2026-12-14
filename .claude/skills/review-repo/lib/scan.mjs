@@ -360,14 +360,17 @@ function contextFiles(paths, signals, prefix) {
   return [...new Set([...docs, ...signals.manifests.map((m) => m.path), ...signals.ci, ...config])].slice(0, 30);
 }
 
+/** The `maxFiles` most important code files, and how many code files rank below them (the next rounds). */
 function priorityFiles(files, changes, maxFiles, cfg) {
   const generalRuleFiles = new Set(cfg.files.filter((f) => f.language === 'general').map((f) => f.id));
-  return files
+  const ranked = files
     .filter((f) => !f.skipped && f.isCode)
     .map((f) => ({ f, ...priorityOf(f, changes.get(f.path), generalRuleFiles) }))
-    .sort((a, b) => b.score - a.score || a.f.path.localeCompare(b.f.path))
-    .slice(0, maxFiles)
-    .map(({ f, reasons }) => ({ path: f.path, lines: f.lines, ruleFiles: f.ruleFiles, reasons }));
+    .sort((a, b) => b.score - a.score || a.f.path.localeCompare(b.f.path));
+  return {
+    priority: ranked.slice(0, maxFiles).map(({ f, reasons }) => ({ path: f.path, lines: f.lines, ruleFiles: f.ruleFiles, reasons })),
+    remaining: Math.max(0, ranked.length - maxFiles),
+  };
 }
 
 function scopePrefix(scope) {
@@ -398,6 +401,7 @@ export function scanRepo(root, cfg, { scope = '', maxFiles = 40, useGit = true, 
   const { languages, skippedByReason } = tally(files);
   const signals = buildSignals({ paths, allPaths, files, todoFiles, secretCandidates, secretTotal, changes, prefix, isGit });
   const reviewable = files.filter((f) => !f.skipped);
+  const { priority, remaining } = priorityFiles(files, changes, maxFiles, cfg);
 
   return {
     version: 1,
@@ -417,7 +421,9 @@ export function scanRepo(root, cfg, { scope = '', maxFiles = 40, useGit = true, 
     skippedByReason,
     signals,
     context: contextFiles(paths, signals, prefix),
-    priority: priorityFiles(files, changes, maxFiles, cfg),
+    priority,
+    // Code files ranked below `priority`: a next round rescans with a larger --max-files to reach them.
+    priorityRemaining: remaining,
     files,
   };
 }

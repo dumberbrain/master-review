@@ -149,6 +149,7 @@ export function validateRepoFindings(scan, input, rules, { now = new Date(), rea
     const file = rules.byId.get(f.ruleId).file;
     byRuleFile[file] = (byRuleFile[file] ?? 0) + 1;
   }
+  const notReviewed = scan.priority.filter((p) => !reviewed.has(p.path)).map((p) => p.path);
 
   return {
     invalid,
@@ -173,7 +174,13 @@ export function validateRepoFindings(scan, input, rules, { now = new Date(), rea
         tests: scan.signals.tests,
       },
       reviewed: [...reviewed].sort(),
-      notReviewed: scan.priority.filter((p) => !reviewed.has(p.path)).map((p) => p.path),
+      notReviewed,
+      // What a next round would cover: priority files still unread, then the code files ranked below them.
+      nextRound: {
+        pending: notReviewed.length,
+        priorityFiles: scan.priority.length,
+        beyondPriority: scan.priorityRemaining ?? 0,
+      },
       findings,
     },
   };

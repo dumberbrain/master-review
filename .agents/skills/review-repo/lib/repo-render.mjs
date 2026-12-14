@@ -99,6 +99,22 @@ function factsSection(report) {
   ];
 }
 
+/** What a next round would read; empty when the review covered every code file. Reports from older runs have no `nextRound`. */
+function nextRoundSection(report) {
+  const pending = report.nextRound?.pending ?? report.notReviewed.length;
+  const beyond = report.nextRound?.beyondPriority ?? 0;
+  if (!pending && !beyond) return [];
+  const parts = [];
+  if (pending) parts.push(`the ${pending} high-priority file${pending === 1 ? '' : 's'} above that ${pending === 1 ? 'was' : 'were'} not read`);
+  if (beyond) parts.push(`${beyond} more code file${beyond === 1 ? '' : 's'} ranked below the priority list`);
+  return [
+    '### Continue the review',
+    '',
+    `This review is not complete. A next round would read ${parts.join(', then ')}. Ask the agent to continue the review: it keeps these findings and adds the next batch.`,
+    '',
+  ];
+}
+
 export function renderRepoReview(report, { outDir = report.repo.root } = {}) {
   const s = report.summary;
   const r = report.repo;
@@ -152,6 +168,7 @@ export function renderRepoReview(report, { outDir = report.repo.root } = {}) {
       `High-priority files not reviewed (${report.notReviewed.length})`,
       report.notReviewed.map((p) => `- ${linkTo(report, outDir, p)}`),
     ),
+    ...nextRoundSection(report),
     ...factsSection(report),
   );
   return `${out.join('\n').trimEnd()}\n`;

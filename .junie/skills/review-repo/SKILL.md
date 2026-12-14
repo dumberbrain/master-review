@@ -77,9 +77,15 @@ the report itself, both in the current working directory.
    **Never copy a secret value into a finding** — refer to the file and line and say what kind
    of secret it is.
 
-5. **File-level review** — read the `priority` files in full, in batches of about 10. While
+5. **File-level review** — read **every** `priority` file in full, in batches of about 10. While
    reading, follow imports when you need them to judge structure (layering, duplication,
    dead code) and use Grep to check whether a problem repeats across the repo.
+   **Coverage is not yours to cut.** Never stop early because the files read so far look
+   good, because the rest "seems similar", or to keep the run short. A Grep over the repo for
+   known patterns does not replace reading a file: it finds only what you already searched
+   for. A file read only in part is not reviewed. The single reason to stop before the end of
+   the list is that you cannot read more in this session (context or tool limits); then finish
+   the steps with what you have, and step 9 says so.
    For each issue:
    - Report real problems you can point to, not style preferences. Fewer, well-founded
      findings beat many weak ones.
@@ -135,13 +141,39 @@ the report itself, both in the current working directory.
    Exit 1 lists `invalid` entries with the reason (unknown rule, rule not valid for the file's
    language, line past the end of the file, unknown path, duplicate). Fix them — re-read the
    file for line numbers, never guess — and run validate again.
+   The output also lists `notReviewed`: `priority` files you have not read in full. When it is
+   not empty, go back to step 5 for those files before rendering — unless you stopped for the
+   reason step 5 allows.
 
 8. **Render** — `HELPER render .review-repo/review.json --out <output-path>`
 
 9. **Report** to the user, briefly:
    - output path and the reviewed `REPO`; files reviewed of reviewable files;
    - findings per severity and the top 3 (file:line — rule — title);
+   - coverage, honestly: the number of `priority` files read in full; if any are in
+     `notReviewed`, how many and why (only the limit step 5 allows); never describe a file you
+     only searched or read in part as reviewed;
+   - if `notReviewed` is not empty or `beyondPriority` (from validate) is above 0, end with an
+     offer of a next round: what it would read (the unread `priority` files, else the next
+     files below the priority list) and that the findings so far are kept;
    - if `.review-repo/` or the report are not in the `.gitignore` of the current working
      directory, suggest adding them (do not edit `.gitignore` yourself).
 
 Do not paste the whole report into the chat.
+
+## Next round (continue the review)
+
+When the user asks to continue a finished review (e.g. "continue", "next round", "davam et"),
+build on `.review-repo/` instead of starting over:
+
+1. Read `.review-repo/review.json`: its `notReviewed` and `nextRound`.
+2. If `notReviewed` is empty and `nextRound.beyondPriority` is above 0, scan again with the same
+   arguments and `--max-files <nextRound.priorityFiles + 40>` (same `--out`). The ranking does not
+   change, so the new `priority` list starts with the files already read; the ones not yet in
+   `reviewed` are this round's files. If both are 0, tell the user that every code file is
+   reviewed and stop.
+3. Read this round's files in full (step 5, all its rules), then **add** the new findings and
+   file paths to the existing `.review-repo/findings.json` — keep the earlier findings,
+   `reviewed` list and `overview`.
+4. Validate, render to the same output path, and report as in step 9: what this round added, and
+   whether another round is left.

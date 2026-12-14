@@ -121,7 +121,15 @@ const commands = {
     // The config recorded at scan time, so scan and validate see the same rules.
     const rules = loadRepoRuleSet(flags.config ? findProjectConfig(flags.config) : (scan.ruleConfig ?? null));
     const { invalid, report } = validateRepoFindings(scan, input, rules);
-    print({ findings: report.findings.length, bySeverity: report.summary.bySeverity, reviewed: report.reviewed.length, invalid });
+    // notReviewed: priority files not read yet — SKILL.md has the agent read them before rendering.
+    print({
+      findings: report.findings.length,
+      bySeverity: report.summary.bySeverity,
+      reviewed: report.reviewed.length,
+      notReviewed: report.notReviewed,
+      beyondPriority: report.nextRound.beyondPriority,
+      invalid,
+    });
     if (invalid.length) {
       process.exitCode = EXIT.INPUT;
       return;

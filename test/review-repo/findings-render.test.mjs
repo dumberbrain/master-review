@@ -107,6 +107,7 @@ test('render: overview, top issues, links relative to the report, snippets and c
   assert.match(md, /```javascript\nif \(a == b\) start\(\);\n```/);
   assert.match(md, /\*\*Suggested fix\*\*\n\n```javascript\nif \(a === b\) start\(\);\n```/);
   assert.match(md, /High-priority files not reviewed/);
+  assert.match(md, /### Continue the review\n\nThis review is not complete\./);
   assert.match(md, /- Manifests: `package\.json` \(node, \*\*no lockfile\*\*\)/);
 });
 
@@ -124,6 +125,10 @@ test('CLI: scan → validate → render', (t) => {
   const validate = runNode(cli, ['validate', work('scan.json'), work('findings.json'), '--out', work('review.json')]);
   assert.equal(validate.status, 0, validate.stdout);
   assert.equal(validate.json.findings, 1);
+  // The unread priority files are on stdout, so the agent sees them before rendering.
+  const unread = scan.json.priority.map((p) => p.path).filter((p) => p !== 'src/index.js');
+  assert.deepEqual(validate.json.notReviewed, unread);
+  assert.equal(validate.json.beyondPriority, scan.json.priorityRemaining);
 
   const out = path.join(root, 'repo-review.md');
   const render = runNode(cli, ['render', work('review.json'), '--out', out]);
@@ -134,4 +139,23 @@ test('CLI: scan → validate → render', (t) => {
   const bad = runNode(cli, ['validate', work('scan.json'), work('findings.json'), '--out', work('review2.json')]);
   assert.equal(bad.status, 1);
   assert.ok(!fs.existsSync(work('review2.json')));
+});
+
+test('a review that read every code file has no next round', (t) => {
+  const { scan } = setup(t);
+  const { report } = validateRepoFindings(scan, { reviewed: scan.priority.map((p) => p.path), findings: [] }, rules, NOW);
+  assert.deepEqual(report.notReviewed, []);
+  assert.deepEqual(report.nextRound, { pending: 0, priorityFiles: scan.priority.length, beyondPriority: 0 });
+  assert.doesNotMatch(renderRepoReview(report), /Continue the review/);
+});
+
+test('when only files below the priority list are left, the next round names them', (t) => {
+  const { scan } = setup(t);
+  const { report } = validateRepoFindings(
+    { ...scan, priority: scan.priority.slice(0, 1), priorityRemaining: 3 },
+    { reviewed: [scan.priority[0].path], findings: [] },
+    rules,
+    NOW,
+  );
+  assert.match(renderRepoReview(report), /A next round would read 3 more code files ranked below the priority list\./);
 });
